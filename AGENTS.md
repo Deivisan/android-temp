@@ -136,9 +136,8 @@ adb -s $S shell 'su -c "/data/adb/arch-enter -c id"'
 **Segurança de montagem do chroot:** o `/data` do Android **não é mais exposto** no
 chroot (era bind rw de `/mnt/data-android`; um `--force` extraindo por cima mudou perms
 do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de extrair).
-`/apex` e `/linkerconfig` agora vão por **overlay** (upper em tmpfs `/run/.overlays`),
-como `/system`/`/vendor`; só `/mnt/sdcard` permanece bind rw (storage compartilhado,
-intencional). `cmd`/`pm` funcionam no chroot sem o bind de `/data`.
+`/apex` e `/linkerconfig` ficam em rbind (overlayfs NÃO atravessa submounts de APEX — testado:
+`cmd` some com ENOENT). `cmd`/`pm` funcionam no chroot sem o bind de `/data`.
 
 ## Critérios de aceite (`pc/verify.sh`)
 

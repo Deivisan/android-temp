@@ -202,9 +202,15 @@ do_mounts() {
   try_mount "/sys"           "$R/sys"              rbind "$HOST/sys"
   try_mount "/dev/shm"       "$R/dev/shm"          tmpfs tmpfs size=256M,mode=1777,nosuid,nodev
   try_overlay "/system"        "$R/system"           "$HOST/system"
-  try_overlay "/apex"        "$R/apex"             "$HOST/apex"
+  if is_mounted "$R/apex" && [ "$(top_fstype "$R/apex")" = overlay ]; then
+    umount -l "$R/apex" 2>/dev/null && info "overlay antigo de /apex desmontado"; snapshot_mounts
+  fi
+  try_mount "/apex"          "$R/apex"             rbind "$HOST/apex"
   [ -d "$HOST/dev/binderfs" ] && try_mount "/dev/binderfs" "$R/dev/binderfs" bind "$HOST/dev/binderfs"
-  try_overlay "/linkerconfig" "$R/linkerconfig"     "$HOST/linkerconfig"
+  if is_mounted "$R/linkerconfig" && [ "$(top_fstype "$R/linkerconfig")" = overlay ]; then
+    umount -l "$R/linkerconfig" 2>/dev/null && info "overlay antigo de /linkerconfig desmontado"; snapshot_mounts
+  fi
+  try_mount "/linkerconfig"  "$R/linkerconfig"     rbind "$HOST/linkerconfig"
   for p in vendor odm product system_ext; do
     [ -d "$HOST/$p" ] && try_overlay "/$p" "$R/$p" "$HOST/$p"
   done

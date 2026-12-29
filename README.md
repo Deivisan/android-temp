@@ -101,11 +101,13 @@ o `update.json` (commit no `main`).
 
 ## Notas de segurança (medidas 29/12/2026)
 
-- **/data do Android não é exposto no chroot.** O chroot vê `/system`, `/vendor`,
-  `/apex` e `/linkerconfig` por overlay (escritas vão para tmpfs da sessão) e usa
-  `ANDROID_DATA=/mnt/data-android` apontando para um diretório vazio; `cmd`/`pm`
-  continuam funcionando via binder. Só o storage compartilhado (`/mnt/sdcard`) é bind rw.
-- Antes de qualquer extração/reinstalação o motor desmonta todos os mounts sob
+- **/data do Android não é exposto no chroot.** O chroot usa `ANDROID_DATA=/mnt/data-android`
+  apontando para um diretório vazio; `cmd`/`pm` continuam funcionando via binder.
+  `/system`/`/vendor`/`/product`/`/odm`/`/system_ext` vão por overlay (escritas em tmpfs
+  da sessão); `/apex` e `/linkerconfig` ficam em rbind porque overlayfs **não atravessa os
+  submounts dos APEX** (testado: `cmd` sumia com ENOENT). Só `/mnt/sdcard` é bind rw
+  (storage compartilhado, intencional).
+- Antes de qualquer extração//reinstalação o motor desmonta todos os mounts sob
   `/data/arch` (evita gravar metadados no host através dos binds).
 - Mantenha `selinux_hide` desligado no KernelSU (causa conhecida de crash de zygote e
   panic com SUSFS antigo: KernelSU-Next #1735, KernelSU #4093, BakaSU #634; fix no
