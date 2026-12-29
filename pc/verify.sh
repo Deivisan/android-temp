@@ -40,7 +40,7 @@ out=$(sh_su 'cat /data/local/tmp/arch-install.status' || true)
 printf '%s' "$out" | grep -q '^stage=done' && ok "status stage=done" || fail "status sem stage=done"
 printf '%s' "$out" | grep -q '^rc=0' && ok "status rc=0" || fail "status sem rc=0"
 
-out=$(sh_su 'test -x /data/arch/usr/bin/zsh && test -x /root/.local/bin/OpenCode-Rodin && test -e /root/.local/bin/opencode && echo sim' || true)
+out=$(sh_su 'test -x /data/arch/usr/bin/zsh && test -x /data/arch/root/.local/bin/OpenCode-Rodin && test -e /data/arch/root/.local/bin/opencode && echo sim' || true)
 case "$out" in *sim*) ok "zsh e OpenCode-Rodin/opencode no chroot";; *) fail "zsh/OpenCode ausentes no chroot";; esac
 
 out=$(sh_su 'S=/data/data/com.termux/files/home/.termux/shell; if [ -f $S ] && [ ! -L $S ] && [ "$(stat -c %a $S)" = 2755 ] && grep -q arch-enter $S && [ -f /data/data/com.termux/files/home/.hushlogin ]; then echo sim; else echo nao; fi' || true)

@@ -22,7 +22,7 @@ case "$cmd" in
       *"arch-enter -c \"id\""*) echo "uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0" ;;
       *"hostname"*) echo "KAZUMA" ;;
       *"arch-install.status"*) printf 'stage=done\npct=100\nmsg=ok\nrc=0\n' ;;
-      *"usr/bin/zsh"*) echo sim ;;
+      *"test -x /data/arch/usr/bin/zsh"*"test -x /data/arch/root/.local/bin/OpenCode-Rodin"*"test -e /data/arch/root/.local/bin/opencode"*) echo sim ;;
       *".termux/shell"*) echo sim ;;
       *"arch-sshd status"*) echo "rodando (porta 2222)" ;;
       *"getenforce"*) echo "Permissive" ;;
