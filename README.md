@@ -36,8 +36,12 @@ credencial vem embutida.
 1. Baixe `pc-installer-v1.4.0.zip`, extraia.
 2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
 3. Flags: `--official` (baixa o tarball oficial + aplica os fixes), `--local ARQ.tar`
-   (offline), `--no-termux`, `--no-module`, `--serial SERIAL`.
-4. O instalador instala/atualiza Termux+API+Styling, empurra o módulo, cria
+   (offline), `--module-zip ZIP` (sideload do módulo via `ksud module install`),
+   `--no-termux`, `--no-module`, `--serial SERIAL`.
+4. Verificação: `./verify.sh` (exit 0 = critérios de aceite verdes).
+5. O instalador instala/atualiza Termux+API+Styling (baixa do release se faltar e abre
+   o Termux uma vez para extrair o bootstrap), instala o módulo (ksud sideload quando há
+   `--module-zip` ou `out/ArchLinux-module-*.zip`, senão copia `module/ArchLinux`), cria
    `~/.ssh/rodin_arch` (ed25519), instala a chave no aparelho, roda o motor e imprime
    `ssh -p 2222 -i ~/.ssh/rodin_arch root@IP`.
 
@@ -92,12 +96,32 @@ aparelho no install. O instalador de PC cria `~/.ssh/rodin_arch` e a envia.
 
 ## Estrutura
 
+## Instalar por agente de IA (clone do repo)
+
+Clone o repo num agente com `adb` no PC; o aparelho já tem root (KernelSU Next/BakaSU) e
+Termux instalado. O playbook completo (comandos, critérios de aceite, todos os erros
+medidos e correções, regras de segurança) está em **[`AGENTS.md`](AGENTS.md)**. Resumo:
+
+```sh
+curl -fsSL -o out/ArchLinux-module-v1.4.0.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v1.4.0/ArchLinux-module-v1.4.0.zip
+bash pc/install.sh --module-zip out/ArchLinux-module-v1.4.0.zip
+bash pc/verify.sh
+```
+
+O `install.sh` é auto-suficiente: baixa APKs que faltarem do release (URLs em
+`config.env`), instala o módulo KSU via `ksud module install` (ou copia `module/ArchLinux`),
+extrai o rootfs adaptado, aplica `adapt`/`repair`, instala a chave SSH, e o wrapper do
+Termux funciona tanto com bootstrap novo quanto com Termux já usado (troca só o login
+shell, preservando os dados).
+
 ```
 module/ArchLinux/     módulo KSU v1.4.0 (archctl, arch-enter, arch-install, adapt,
                       share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}, webroot/index.html)
-pc/                   install.sh/uninstall.sh (Linux) + install.ps1/.bat (Windows)
+pc/                   install.sh/uninstall.sh/verify.sh (Linux) + install.ps1/.bat (Windows)
 rootfs/               sanitize.sh + build-rootfs.sh (geram o rootfs adaptado no aparelho)
 scripts/              build-release.sh (monta os zips do release)
-tests/                testes offline (mounts, adapt, arch-install, webui, pc, sanitize, config)
+tests/                testes offline (mounts, adapt, arch-install, webui, pc, verify, sanitize, config)
+AGENTS.md             playbook do agente (instalar/consertar do zero, erros medidos)
 docs/                 notas
 ```

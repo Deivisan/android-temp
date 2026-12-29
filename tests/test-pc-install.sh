@@ -44,6 +44,8 @@ case "$cmd" in
       *"ip -4 route get"*) echo "1.1.1.1 via 192.168.25.1 dev wlan0  src 192.168.25.4  uid 0"; exit 0 ;;
       *"arch-install install"*) echo "arch-install: instalacao concluida (stage=done rc=0)"; exit 0 ;;
       *"arch-install termux"*) echo "arch-install: wrapper do Termux ok"; exit 0 ;;
+      *"ksud module install"*) echo "module installed"; exit 0 ;;
+      *"test -x /data/adb/modules"*) exit 0 ;;
       *) echo ok; exit 0 ;;
     esac ;;
 esac
@@ -106,6 +108,15 @@ bash "$T/pkg/install.sh" --no-termux --local "$T/rootfs.tar.gz" >/dev/null 2>&1
 : > "$LOG"
 bash "$T/pkg/install.sh" --official >/dev/null 2>&1
 grep -q -- '--source official' "$LOG"
+
+# (e2) --module-zip -> sideload via ksud module install (sem --module-from)
+: > "$LOG"
+echo zipfake > "$T/mod.zip"
+bash "$T/pkg/install.sh" --module-zip "$T/mod.zip" --local "$T/rootfs.tar.gz" >/dev/null 2>&1
+grep -q 'push .*mod.zip /data/local/tmp/mod.zip' "$LOG"
+grep -q 'module install /data/local/tmp/mod.zip' "$LOG"
+! grep -q -- '--module-from' "$LOG"
+grep -q 'sh /data/adb/modules/ArchLinux/bin/arch-install install --pubkey' "$LOG"
 
 # (f) sem su/root -> aborta
 cat > "$T/bin/adb" <<'X'

@@ -193,9 +193,10 @@ fi
 # UTS namespace para o hostname ser KAZUMA dentro do chroot (se o kernel permitir)
 _uz() {
   if unshare -u true 2>/dev/null; then
-    exec unshare -u sh -c 'hostname KAZUMA 2>/dev/null; exec "$@"' kazuma "$@"
+    unshare -u sh -c 'hostname KAZUMA 2>/dev/null; exec "$@"' kazuma "$@"
+    return $?
   fi
-  exec "$@"
+  "$@"
 }
 TERM=${TERM:-xterm-256color}
 LANG=${LANG:-C.UTF-8}
