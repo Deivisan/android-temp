@@ -1,0 +1,35 @@
+// Teste estatico da WebUI v1.4.0 (index.html unico inline + JS valido) e guarda do service.sh.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.cwd(); // rodar da raiz do repo
+const html = readFileSync(join(root, "module/ArchLinux/webroot/index.html"), "utf8");
+const svc = readFileSync(join(root, "module/ArchLinux/service.sh"), "utf8");
+
+function assert(cond, msg) {
+  if (!cond) { console.error("FAIL:", msg); process.exit(1); }
+}
+
+const scripts = html.match(/<script\b[^>]*>/g) || [];
+assert(scripts.length === 1, "esperado exatamente 1 <script>, tem " + scripts.length);
+assert(!/<script\b[^>]*\bsrc\s*=/i.test(html), "script externo (src=) nao permitido");
+assert(!/\b(?:src|href)\s*=\s*["']https?:/i.test(html), "asset externo http nao permitido");
+
+for (const id of ["btn-install", "btn-termux", "inst-badge", "inst-bar", "inst-bar-fill", "inst-msg"]) {
+  assert(html.includes('id="' + id + '"'), "falta id=" + id);
+}
+assert(html.includes("arch-install"), "falta arch-install no HTML");
+assert(html.includes("arch-install.status"), "falta arch-install.status no HTML");
+
+const m = html.match(/<script>([\s\S]*?)<\/script>/);
+assert(m, "script inline nao encontrado");
+try { new Function(m[1]); }
+catch (e) { console.error("FAIL: JS inline invalido:", e.message); process.exit(1); }
+
+// service.sh: guarda de chroot ausente antes de repair e do arch-sshd
+const gi = svc.indexOf("/data/arch/usr");
+assert(gi >= 0, "service.sh sem guarda de /data/arch/usr");
+assert(gi < svc.indexOf("repair"), "guarda deve vir antes do archctl repair");
+assert(gi < svc.indexOf("arch-sshd"), "guarda deve vir antes do arch-sshd");
+
+console.log("PASS: webui v1.4.0 (1 script inline, ids do instalador, JS valido) + service.sh guarda");

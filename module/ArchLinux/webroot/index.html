@@ -70,6 +70,10 @@
     padding:9px 14px;border-radius:11px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast.ok{border-color:rgba(61,220,132,.45)} .toast.bad{border-color:rgba(255,107,107,.45)}
+  .bar{margin-top:10px;height:6px;border-radius:999px;background:#0b1219;border:1px solid var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .4s}
+  .inst-msg{margin-top:8px;font-size:11.5px;color:var(--dim);font-family:ui-monospace,monospace}
+  .row button:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -88,6 +92,20 @@
     <div class="hero-main">
       <span class="dot" id="hero-dot"></span>
       <div class="hero-txt"><strong id="hero-title">Verificando…</strong><span id="hero-sub">lendo o chroot</span></div>
+    </div>
+  </section>
+
+  <section class="card" id="install-card">
+    <div class="card-head">
+      <span class="dot" id="inst-dot"></span>
+      <span class="name">Instalador</span>
+      <span class="state" id="inst-badge">—</span>
+    </div>
+    <div class="bar" id="inst-bar"><i id="inst-bar-fill"></i></div>
+    <div class="inst-msg" id="inst-msg">verificando…</div>
+    <div class="row">
+      <button class="primary" id="btn-install">Instalar Arch</button>
+      <button id="btn-termux">Instalar Termux</button>
     </div>
   </section>
 
@@ -263,8 +281,79 @@
   });
   $('#cmd').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#btn-run').click(); } });
 
+  /* ---------- instalador (arch-install) ---------- */
+  var AINST = MOD + '/bin/arch-install';
+  var ASTATUS = '/data/local/tmp/arch-install.status';
+  var instPoll = null;
+  function instParseStatus(text) {
+    var o = {};
+    String(text || '').split('\n').forEach(function (l) {
+      var i = l.indexOf('=');
+      if (i > 0) o[l.slice(0, i)] = l.slice(i + 1);
+    });
+    return o;
+  }
+  function renderInstall(s, st) {
+    var installed = !!(s && s.installed);
+    var state = (s && s.state) || 'idle';
+    var running = state === 'running';
+    $('#inst-dot').className = 'dot ' + (installed ? 'on' : (state === 'error' ? 'bad' : (running ? 'warn' : '')));
+    $('#inst-badge').textContent = installed ? 'instalado' : (state === 'error' ? 'erro' : (running ? 'instalando' : 'ausente'));
+    $('#btn-install').textContent = installed ? 'Reparar Arch' : 'Instalar Arch';
+    $('#btn-install').disabled = running;
+    $('#btn-termux').disabled = running;
+    $('#btn-termux').textContent = (s && s.termux) ? 'Atualizar Termux' : 'Instalar Termux';
+    var pct = st && st.pct !== undefined ? Number(st.pct) : (running ? Number((s && s.pct) || 0) : (installed ? 100 : 0));
+    if (isNaN(pct)) pct = 0;
+    $('#inst-bar-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    var msg = (st && st.msg) || (s && s.msg) || (installed ? 'chroot em /data/arch' : 'rootfs ainda não instalado');
+    if (st && st.stage) msg = st.stage + ' · ' + msg;
+    $('#inst-msg').textContent = msg;
+    if (running && !instPoll) startInstallPoll();
+  }
+  function startInstallPoll() {
+    if (instPoll) return;
+    instPoll = setInterval(async function () {
+      var r = await exec('cat ' + ASTATUS + ' 2>/dev/null', 5000);
+      var st = instParseStatus(r.stdout);
+      var sres = await exec('sh ' + AINST + ' status --json', 8000);
+      var s = null; try { s = JSON.parse((sres.stdout || '').trim()); } catch (e) {}
+      renderInstall(s, st);
+      if (st && (st.stage === 'done' || st.stage === 'error')) {
+        clearInterval(instPoll); instPoll = null;
+        toast(st.stage === 'done' ? 'instalação concluída' : ('erro: ' + (st.msg || '')), st.stage === 'done' ? 'ok' : 'bad');
+        refresh(); recursos(); openbotStatus();
+      }
+    }, 2000);
+  }
+  async function refreshInstall() {
+    var r = await exec('sh ' + AINST + ' status --json', 8000);
+    var s = null; try { s = JSON.parse((r.stdout || '').trim()); } catch (e) {}
+    var st = instParseStatus((await exec('cat ' + ASTATUS + ' 2>/dev/null', 4000)).stdout);
+    renderInstall(s, st);
+    if (s && s.state === 'running') startInstallPoll();
+    return s;
+  }
+  function startInstallJob(what) {
+    if (what === 'install') {
+      exec('nohup sh ' + AINST + ' install >/dev/null 2>&1 &', 5000);
+    } else if (what === 'termux') {
+      exec('nohup sh ' + AINST + ' termux >/dev/null 2>&1 &', 5000);
+    }
+    $('#btn-install').disabled = true; $('#btn-termux').disabled = true;
+    toast(what === 'install' ? 'instalação iniciada…' : 'Termux: iniciando…');
+    setTimeout(function () { startInstallPoll(); }, 500);
+    setTimeout(refreshInstall, 1500);
+  }
+  $('#btn-install').addEventListener('click', async function () {
+    var s = await refreshInstall();
+    if (s && s.installed) { runCmd('sh ' + BIN + ' repair', 'archctl repair'); return; }
+    startInstallJob('install');
+  });
+  $('#btn-termux').addEventListener('click', function () { startInstallJob('termux'); });
+
   /* ---------- boot ---------- */
-  refresh(); recursos(); openbotStatus();
+  refresh(); recursos(); openbotStatus(); refreshInstall();
 })();
 </script>
 </body>
