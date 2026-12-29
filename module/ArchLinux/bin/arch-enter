@@ -190,6 +190,13 @@ if [ ! -e "$R/etc/localtime" ] && [ -f "$R/usr/share/zoneinfo/America/Bahia" ]; 
 fi
 
 # ---------------- entrada ----------------
+# UTS namespace para o hostname ser KAZUMA dentro do chroot (se o kernel permitir)
+_uz() {
+  if unshare -u true 2>/dev/null; then
+    exec unshare -u sh -c 'hostname KAZUMA 2>/dev/null; exec "$@"' kazuma "$@"
+  fi
+  exec "$@"
+}
 TERM=${TERM:-xterm-256color}
 LANG=${LANG:-C.UTF-8}
 
@@ -207,14 +214,14 @@ if [ "$1" = "-c" ]; then
     printf '%s\n' "$*"
   } > "$INNER_HOST"
   chmod 600 "$INNER_HOST"
-  chroot "$R" /usr/bin/env -i \
+  _uz chroot "$R" /usr/bin/env -i \
     HOME=/root \
     TERM="$TERM" \
     LANG="$LANG" \
     TMPDIR=/tmp \
     ANDROID_ROOT=/system \
     ANDROID_DATA=/mnt/data-android \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/system/bin \
+    PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/system/bin \
     /bin/zsh "$INNER_GUEST"
   rc=$?
   rm -f -- "$INNER_HOST"
@@ -222,12 +229,12 @@ if [ "$1" = "-c" ]; then
   exit "$rc"
 fi
 
-exec chroot "$R" /usr/bin/env -i \
+_uz chroot "$R" /usr/bin/env -i \
   HOME=/root \
   TERM="$TERM" \
   LANG="$LANG" \
   TMPDIR=/tmp \
   ANDROID_ROOT=/system \
   ANDROID_DATA=/mnt/data-android \
-  PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/system/bin \
+  PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/system/bin \
   /bin/zsh -l
