@@ -1,0 +1,330 @@
+#!/system/bin/sh
+# arch-install — motor de instalacao do chroot Arch Linux ARM (rodin)
+#
+#   arch-install status [--json]
+#   arch-install install [--source auto|release|official|local PATH] [--force]
+#                        [--module-from DIR] [--pubkey FILE]
+#   arch-install termux [--apk FILE]
+#   arch-install key add FILE
+#   arch-install uninstall [--purge --yes]
+#
+# Progresso: $AI_TMP/arch-install.status (stage=, pct=, msg=, rc=)
+# Lock:       $AI_TMP/arch-install.lock (mkdir atomico + pid)
+
+MOD=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
+[ -n "$MOD" ] || MOD=/data/adb/modules/ArchLinux
+MODDIR=${AI_MODDIR:-$MOD}
+R=${AI_ROOT:-/data/arch}
+TMPD=${AI_TMP:-/data/local/tmp}
+HOST=${AI_HOST:-/}
+HOST=${HOST%/}
+ADB=${AI_ADB:-$HOST/data/adb}
+TARGET=${AI_TARGET_MODDIR:-$ADB/modules/ArchLinux}
+KSUD=${AI_KSUD:-$ADB/ksud}
+TERMUX=${AI_TERMUX_DIR:-/data/data/com.termux}
+CONFIG=${AI_CONFIG:-$MODDIR/config.env}
+STATUS="$TMPD/arch-install.status"
+LOCK="$TMPD/arch-install.lock"
+MIN_FREE_KB=5242880   # 5 GB
+
+say()  { printf 'arch-install: %s\n' "$*"; }
+warn() { printf 'arch-install: aviso: %s\n' "$*" >&2; }
+
+write_status() { # stage pct msg [rc]
+  _s=$1; _p=$2; _m=$3; _r=${4:-}
+  mkdir -p "$TMPD" 2>/dev/null
+  {
+    printf 'stage=%s\npct=%s\nmsg=%s\n' "$_s" "$_p" "$_m"
+    [ -n "$_r" ] && printf 'rc=%s\n' "$_r"
+  } > "$STATUS.tmp.$$" 2>/dev/null && mv -f "$STATUS.tmp.$$" "$STATUS" 2>/dev/null
+}
+
+die() { # msg [rc]
+  _rc=${2:-1}
+  write_status error 0 "$1" "$_rc"
+  printf 'arch-install: %s\n' "$1" >&2
+  exit "$_rc"
+}
+
+load_config() {
+  [ -f "$CONFIG" ] && . "$CONFIG"
+  return 0
+}
+
+acquire_lock() {
+  mkdir -p "$TMPD" 2>/dev/null
+  if mkdir "$LOCK" 2>/dev/null; then echo $$ > "$LOCK/pid"; return 0; fi
+  _opid=$(cat "$LOCK/pid" 2>/dev/null)
+  if [ -n "$_opid" ] && kill -0 "$_opid" 2>/dev/null; then
+    printf 'arch-install: outra instalacao em andamento (pid %s)\n' "$_opid" >&2
+    return 3
+  fi
+  rm -rf "$LOCK" 2>/dev/null
+  if mkdir "$LOCK" 2>/dev/null; then echo $$ > "$LOCK/pid"; return 0; fi
+  printf 'arch-install: nao consegui o lock %s\n' "$LOCK" >&2
+  return 3
+}
+
+release_lock() { rm -rf "$LOCK" 2>/dev/null; }
+
+key_add_file() { # arquivo pubkey
+  _k=$1
+  [ -f "$_k" ] || return 1
+  mkdir -p "$R/root/.ssh" "$R/home/deivi/.ssh" || return 1
+  chmod 700 "$R/root/.ssh" "$R/home/deivi/.ssh" 2>/dev/null
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    [ -n "$_line" ] || continue
+    grep -Fxq -- "$_line" "$R/root/.ssh/authorized_keys" 2>/dev/null || printf '%s\n' "$_line" >> "$R/root/.ssh/authorized_keys"
+    grep -Fxq -- "$_line" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null || printf '%s\n' "$_line" >> "$R/home/deivi/.ssh/authorized_keys"
+  done < "$_k"
+  chmod 600 "$R/root/.ssh/authorized_keys" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null
+  chown 1001:1001 "$R/home/deivi/.ssh" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null
+  chown 0:0 "$R/root/.ssh" "$R/root/.ssh/authorized_keys" 2>/dev/null
+  return 0
+}
+
+cmd_status() {
+  _installed=false; [ -d "$R/usr" ] && _installed=true
+  _termux=false;    [ -d "$TERMUX" ] && _termux=true
+  _sshd=false;      grep -qi ':08AE ' /proc/net/tcp /proc/net/tcp6 2>/dev/null && _sshd=true
+  _mod=false;       [ -f "$TARGET/module.prop" ] && _mod=true
+  _state=idle; _stage=""; _pct=0; _msg=""; _rc=0
+  if [ -f "$STATUS" ]; then
+    _stage=$(sed -n 's/^stage=//p' "$STATUS" | tail -1)
+    _pct=$(sed -n 's/^pct=//p' "$STATUS" | tail -1)
+    _msg=$(sed -n 's/^msg=//p' "$STATUS" | tail -1)
+    _rc=$(sed -n 's/^rc=//p' "$STATUS" | tail -1)
+    case "$_stage" in
+      done)  _state=done ;;
+      error) _state=error ;;
+      "")    _state=idle ;;
+      *)     if [ -n "$_rc" ] && [ "$_rc" != 0 ]; then _state=error; else _state=running; fi ;;
+    esac
+  fi
+  [ -n "$_pct" ] || _pct=0
+  [ -n "$_rc" ] || _rc=0
+  if [ "${1:-}" = --json ]; then
+    _msg_j=$(printf '%s' "$_msg" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    printf '{"installed":%s,"termux":%s,"sshd":%s,"module_enabled":%s,"state":"%s","stage":"%s","pct":%s,"msg":"%s","rc":%s}\n' \
+      "$_installed" "$_termux" "$_sshd" "$_mod" "$_state" "$_stage" "$_pct" "$_msg_j" "$_rc"
+  else
+    printf 'installed=%s\ntermux=%s\nsshd=%s\nmodule_enabled=%s\nstate=%s\nstage=%s\npct=%s\nmsg=%s\nrc=%s\n' \
+      "$_installed" "$_termux" "$_sshd" "$_mod" "$_state" "$_stage" "$_pct" "$_msg" "$_rc"
+  fi
+  return 0
+}
+
+cmd_install() {
+  _src=auto; _local=""; _force=0; _module_from=""; _pubkey=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --source)
+        _src=$2; shift 2
+        if [ "$_src" = local ]; then _local=$1; shift; fi
+        ;;
+      --local)   _src=local; _local=$2; shift 2 ;;
+      --force)   _force=1; shift ;;
+      --module-from) _module_from=$2; shift 2 ;;
+      --pubkey)  _pubkey=$2; shift 2 ;;
+      *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
+    esac
+  done
+
+  acquire_lock || exit 3
+  trap 'release_lock' 0
+
+  write_status preflight 5 "verificando requisitos"
+  [ "$(id -u)" = 0 ] || die "precisa de root (uid 0)"
+  [ "$(uname -m)" = aarch64 ] || die "arquitetura $(uname -m); esperado aarch64"
+  _parent=$(dirname "$R")
+  _free=$(df -Pk "$_parent" 2>/dev/null | awk 'NR==2{print $4}')
+  case "$_free" in
+    ''|*[!0-9]*) warn "df indisponivel em $_parent (seguindo)" ;;
+    *) [ "$_free" -ge "$MIN_FREE_KB" ] || die "espaco insuficiente em $_parent: ${_free}K (minimo 5 GB)" ;;
+  esac
+
+  if [ -d "$R/usr" ] && [ "$_force" != 1 ]; then
+    write_status error 0 "ja instalado (use --force para reextrair por cima)" 2
+    printf 'arch-install: chroot ja instalado em %s (use --force para reextrair por cima sem apagar dados; para reinstalar limpo: uninstall --purge --yes)\n' "$R" >&2
+    exit 2
+  fi
+
+  load_config
+  _url=""; _sha=""
+  case "$_src" in
+    auto|release)
+      if [ -n "${ROOTFS_URL:-}" ]; then _url=$ROOTFS_URL; _sha=${ROOTFS_SHA256:-}
+      elif [ "$_src" = auto ]; then _src=official
+      else die "ROOTFS_URL vazio em $CONFIG"; fi
+      ;;
+  esac
+  if [ "$_src" = official ]; then
+    _url=${OFFICIAL_ROOTFS_URL:-http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz}
+    _sha=""
+    warn "fonte oficial (tarball rolling, sem sha fixo)"
+  fi
+
+  _tar=""
+  if [ "$_src" = local ]; then
+    [ -f "$_local" ] || die "arquivo local nao existe: $_local"
+    _tar=$_local
+    say "usando tarball local $_tar"
+  else
+    write_status download 20 "baixando rootfs"
+    mkdir -p "$TMPD"
+    _tar="$TMPD/arch-rootfs.tar.zst"
+    rm -f "$_tar.part"
+    if ! curl -fsSL --retry 3 -o "$_tar.part" "$_url"; then
+      rm -f "$_tar.part"; die "download falhou ($_url)"
+    fi
+    if [ -n "$_sha" ]; then
+      write_status verify 55 "conferindo sha256"
+      _got=$(sha256sum "$_tar.part" | awk '{print $1}')
+      if [ "$_got" != "$_sha" ]; then rm -f "$_tar.part"; die "sha256 nao confere (got=$_got want=$_sha)"; fi
+      say "sha256 ok ($_got)"
+    fi
+    mv -f "$_tar.part" "$_tar" || die "nao consegui mover o tarball baixado"
+  fi
+
+  write_status extract 65 "extraindo em $R"
+  mkdir -p "$R" || die "nao consegui criar $R"
+  case "$_tar" in
+    *.zst|*.zstd) tar -xZpf "$_tar" -C "$R" ;;
+    *.gz|*.tgz)   tar -xzpf "$_tar" -C "$R" ;;
+    *)            tar -xpf  "$_tar" -C "$R" ;;
+  esac || die "extracao falhou ($_tar)"
+  if [ "$_src" != local ]; then rm -f "$_tar" 2>/dev/null; fi
+  [ -d "$R/usr" ] || die "extracao nao produziu $R/usr"
+
+  write_status adapt 80 "adapt (pacotes, ssh, usuario, OpenCode)"
+  ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$CONFIG" sh "$MODDIR/bin/adapt" all || die "adapt falhou"
+
+  if [ -n "$_module_from" ]; then
+    write_status module 88 "instalando modulo em $TARGET"
+    [ -d "$_module_from" ] || die "modulo origem nao existe: $_module_from"
+    mkdir -p "$TARGET" || die "nao criei $TARGET"
+    cp -a "$_module_from/." "$TARGET/" || die "copia do modulo falhou"
+    chown -R 0:0 "$TARGET" 2>/dev/null
+    chmod 755 "$TARGET"/bin/* "$TARGET"/*.sh 2>/dev/null
+    mkdir -p "$ADB" 2>/dev/null
+    ln -sf "$TARGET/bin/arch-enter" "$ADB/arch-enter" 2>/dev/null
+    if [ -d "$TARGET/webroot" ]; then
+      find "$TARGET/webroot" -type d -exec chmod 755 {} + 2>/dev/null
+      find "$TARGET/webroot" -type f -exec chmod 644 {} + 2>/dev/null
+      chcon -R u:object_r:system_file:s0 "$TARGET/webroot" 2>/dev/null
+    fi
+    if [ -x "$KSUD" ] && [ -f "$TARGET/sepolicy.rule" ]; then
+      "$KSUD" sepolicy apply "$TARGET/sepolicy.rule" >/dev/null 2>&1 || warn "ksud sepolicy apply falhou"
+    fi
+  fi
+
+  if [ -n "$_pubkey" ]; then
+    write_status ssh 90 "instalando chave publica"
+    key_add_file "$_pubkey" || die "nao consegui instalar a chave publica ($_pubkey)"
+  fi
+
+  write_status repair 94 "repair (montes/politica/webui)"
+  sh "$MODDIR/bin/archctl" repair || warn "archctl repair com avisos"
+  write_status sshd 97 "subindo sshd"
+  sh "$MODDIR/bin/arch-sshd" start || warn "arch-sshd nao subiu"
+
+  write_status done 100 "ok" 0
+  say "instalacao concluida (stage=done rc=0)"
+  return 0
+}
+
+cmd_termux() {
+  _apk=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --apk) _apk=$2; shift 2 ;;
+      *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
+    esac
+  done
+  if [ ! -d "$TERMUX" ]; then
+    load_config
+    if [ -z "$_apk" ] && [ -n "${TERMUX_APK_URL:-}" ]; then
+      mkdir -p "$TMPD" 2>/dev/null
+      if curl -fsSL --retry 3 -o "$TMPD/termux.apk" "$TERMUX_APK_URL"; then _apk="$TMPD/termux.apk"; fi
+    fi
+    if [ -n "$_apk" ] && [ -f "$_apk" ]; then
+      pm install -r "$_apk" >/dev/null 2>&1 || warn "pm install falhou (build de outro canal? mantido)"
+      rm -f "$TMPD/termux.apk" 2>/dev/null
+    fi
+  fi
+  if [ ! -d "$TERMUX" ]; then
+    printf 'arch-install: Termux nao instalado em %s (instale o app Termux e rode de novo)\n' "$TERMUX" >&2
+    return 1
+  fi
+  mkdir -p "$TERMUX/files/home/.termux" || return 1
+  cat > "$TERMUX/files/home/.termux/shell" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/sh
+if [ -x /data/adb/arch-enter ]; then
+  exec su -c /data/adb/arch-enter
+else
+  exec /data/data/com.termux/files/usr/bin/zsh -l
+fi
+EOF
+  chmod 755 "$TERMUX/files/home/.termux/shell"
+  _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
+  if [ -n "$_uid" ]; then
+    chown -R "$_uid:$_uid" "$TERMUX/files/home" 2>/dev/null
+    chown -h "$_uid:$_uid" "$TERMUX/files/home/.termux/shell" 2>/dev/null
+  fi
+  chcon -R u:object_r:app_data_file:s0 "$TERMUX/files" 2>/dev/null
+  say "wrapper do Termux ok ($TERMUX/files/home/.termux/shell)"
+  return 0
+}
+
+cmd_uninstall() {
+  _purge=0; _yes=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --purge) _purge=1; shift ;;
+      --yes)   _yes=1; shift ;;
+      *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
+    esac
+  done
+  if [ "$_purge" = 1 ] && [ "$_yes" != 1 ]; then
+    printf 'arch-install: --purge apaga %s (dados do chroot). Confirme com --yes\n' "$R" >&2
+    exit 2
+  fi
+  rm -f "$TERMUX/files/home/.termux/shell" 2>/dev/null
+  rm -f "$ADB/arch-enter" 2>/dev/null
+  if [ -d "$TARGET" ]; then rm -rf "$TARGET" 2>/dev/null; fi
+  if [ "$_purge" = 1 ]; then
+    rm -rf "$R" 2>/dev/null
+    say "chroot removido ($R) + modulo + wrapper"
+  else
+    say "modulo e wrapper removidos; chroot preservado em $R"
+  fi
+  write_status idle 0 "desinstalado" 0 2>/dev/null || true
+  return 0
+}
+
+_cmd=${1:-status}
+shift 2>/dev/null || true
+case "$_cmd" in
+  status)    cmd_status "$@" ;;
+  install)   cmd_install "$@" ;;
+  termux)    cmd_termux "$@" ;;
+  key)
+    if [ "${1:-}" = add ] && [ -n "${2:-}" ]; then
+      key_add_file "$2" && say "chave adicionada (root + deivi)" || { printf 'arch-install: falha ao adicionar chave\n' >&2; exit 1; }
+    else
+      printf 'uso: arch-install key add FILE\n' >&2; exit 2
+    fi
+    ;;
+  uninstall) cmd_uninstall "$@" ;;
+  *)
+    cat <<EOF
+arch-install — instalador do chroot Arch Linux ARM (rodin)
+  arch-install status [--json]
+  arch-install install [--source auto|release|official|local PATH] [--force] [--module-from DIR] [--pubkey FILE]
+  arch-install termux [--apk FILE]
+  arch-install key add FILE
+  arch-install uninstall [--purge --yes]
+EOF
+    exit 2
+    ;;
+esac
