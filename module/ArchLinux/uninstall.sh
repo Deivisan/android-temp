@@ -2,17 +2,13 @@
 # uninstall — remove os ganchos do modulo e devolve o Termux ao shell padrao.
 # O chroot em /data/arch NAO e tocado.
 H=/data/data/com.termux/files/home
-B=/data/data/com.termux/files/usr/bin
 
-# 1. devolve o shell padrao do Termux
-if [ -L "$H/.termux/shell" ] || [ -f "$H/.termux/shell" ]; then
-  case "$(cat "$H/.termux/shell" 2>/dev/null)" in
-    *arch-enter*|*ArchLinux*)
-      rm -f "$H/.termux/shell"
-      ln -s "$B/zsh" "$H/.termux/shell" 2>/dev/null
-      chown -h 10369:10369 "$H/.termux/shell" 2>/dev/null
-      ;;
-  esac
+# 1. devolve o Termux: tira o nosso wrapper e restaura o shell anterior (backup) se existir.
+if [ -f "$H/.termux/shell" ] && grep -q arch-enter "$H/.termux/shell" 2>/dev/null; then
+  rm -f "$H/.termux/shell"
+  if [ -e "$H/.termux/shell.bak" ] || [ -L "$H/.termux/shell.bak" ]; then
+    mv -f "$H/.termux/shell.bak" "$H/.termux/shell" 2>/dev/null
+  fi
 fi
 
 # 2. remove o link de compatibilidade
