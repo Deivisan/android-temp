@@ -225,6 +225,8 @@ do_mounts() {
   # dele ja quebrou perms do host). ANDROID_DATA aponta p/ dir vazio; cmd/pm funcionam sem bind.
   if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null && info "bind /data antigo desmontado"; snapshot_mounts; fi
 
+  # rbind de um mount shared cria clone shared de novo: quebra a propagacao DEPOIS de montar tudo
+  mount --make-rprivate "$R" 2>/dev/null || true
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   if write_mount_marker; then
     ok "marker validado ($MARKER)"

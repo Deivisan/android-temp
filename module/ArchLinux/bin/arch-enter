@@ -114,6 +114,9 @@ ensure_mounts() {
     mkdir -p "$R/$d" 2>/dev/null
   done
 
+  # rbind de um mount shared cria clone shared de novo: quebra a propagacao DEPOIS de montar tudo
+  mount --make-rprivate "$R" 2>/dev/null || true
+
   # v3: /tmp no disco (f2fs de /data); /run com teto.
   if [ "$(top_fstype "$R/tmp")" = tmpfs ]; then
     umount -l "$R/tmp" 2>/dev/null
@@ -148,6 +151,8 @@ ensure_mounts() {
   try_mount "/mnt/sdcard"    "$R/mnt/sdcard"       bind "$storage"
   if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null; snapshot_mounts; fi
 
+  # rbind de mount shared cria clone shared de novo: quebra propagacao DEPOIS de montar tudo
+  mount --make-rprivate "$R" 2>/dev/null || true
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   write_mount_marker || FAILED=1
   [ "$FAILED" -eq 0 ]
