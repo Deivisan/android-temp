@@ -45,7 +45,7 @@ case "$cmd" in
       *"arch-install install"*) echo "arch-install: instalacao concluida (stage=done rc=0)"; exit 0 ;;
       *"arch-install termux"*) echo "arch-install: wrapper do Termux ok"; exit 0 ;;
       *"ksud module install"*) echo "module installed"; exit 0 ;;
-      *"test -x /data/adb/modules"*) exit 0 ;;
+      *"test -x /data/adb/modules"*) exit "${FAKE_NO_LIVE_MODULE:-0}" ;;
       *) echo ok; exit 0 ;;
     esac ;;
 esac
@@ -117,6 +117,13 @@ grep -q 'push .*mod.zip /data/local/tmp/mod.zip' "$LOG"
 grep -q 'module install /data/local/tmp/mod.zip' "$LOG"
 ! grep -q -- '--module-from' "$LOG"
 grep -q 'sh /data/adb/modules/ArchLinux/bin/arch-install install --pubkey' "$LOG"
+
+# (e3) --module-zip com live module ausente (so em modules_update) -> fallback module-from
+: > "$LOG"
+FAKE_NO_LIVE_MODULE=1 bash "$T/pkg/install.sh" --module-zip "$T/mod.zip" --local "$T/rootfs.tar.gz" >/dev/null 2>&1
+grep -q 'module install /data/local/tmp/mod.zip' "$LOG"
+grep -q 'push .*module/ArchLinux /data/local/tmp/' "$LOG"
+grep -q -- '--module-from /data/local/tmp/ArchLinux' "$LOG"
 
 # (f) sem su/root -> aborta
 cat > "$T/bin/adb" <<'X'

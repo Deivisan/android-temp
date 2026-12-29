@@ -78,6 +78,13 @@ Se `out/ArchLinux-module-v1.4.0.zip` não existir e o `--module-zip` for omitido
 também deixa o módulo ativo sem reboot. Os APKs ausentes são baixados do release
 automaticamente (URLs em `module/ArchLinux/config.env`).
 
+**Importante sobre o zip do módulo:** ele tem `module.prop` **na raiz do zip** (formato
+KernelSU/Magisk; o `scripts/build-release.sh` valida isso). O `ksud module install ZIP`
+instala em `/data/adb/modules_update/ArchLinux` e **só entra em vigor no próximo boot**
+(sem hot install, porque hot install do ksud reaplica `sepolicy.rule` em runtime — risco com
+SUSFS antigo, #1735); por isso o `pc/install.sh --module-zip` copia `module/ArchLinux`
+para a pasta ativa e instala tudo na hora, sem reboot.
+
 Flags úteis: `--official` (baixa o tarball oficial da ArchLinuxARM + aplica `adapt`),
 `--local ARQ.tar.gz` (offline), `--no-termux`, `--no-module`, `--module-zip ARQ.zip`.
 

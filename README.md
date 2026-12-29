@@ -64,6 +64,11 @@ sh /data/adb/modules/ArchLinux/bin/arch-install uninstall [--purge --yes]
 Porta **2222**, somente chave (`/root/.ssh/authorized_keys`), host keys geradas no
 aparelho no install. O instalador de PC cria `~/.ssh/rodin_arch` e a envia.
 
+O zip do módulo segue o formato KernelSU/Magisk (`module.prop` na raiz do zip).
+Instalar pelo gerenciador (`ksud module install` / "Instalar de um arquivo") deixa o módulo
+em `/data/adb/modules_update/ArchLinux` e aplica no próximo boot; o `pc/install.sh` copia os
+arquivos para a pasta ativa e já funciona sem reboot.
+
 ## Atualizar o módulo pelo gerenciador (auto-update)
 
 O `module.prop` aponta `updateJson=https://raw.githubusercontent.com/Deivisan/android-temp/main/update.json`

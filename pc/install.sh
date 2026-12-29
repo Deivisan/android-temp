@@ -128,7 +128,12 @@ if [ "$NO_MODULE" = 0 ]; then
     "${ADB[@]}" push "$MODULE_ZIP" "/data/local/tmp/$MZIP_NAME" >/dev/null
     "${ADB[@]}" shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/$MZIP_NAME'" || dief "ksud module install falhou"
     echo "install: modulo instalado via ksud (sideload $MZIP_NAME)"
-    "${ADB[@]}" shell 'su -c "test -x /data/adb/modules/ArchLinux/bin/arch-install"' || dief "modulo nao apareceu em /data/adb/modules/ArchLinux depois do ksud module install"
+    if ! "${ADB[@]}" shell 'su -c "test -x /data/adb/modules/ArchLinux/bin/arch-install"'; then
+      echo "install: ksud instalou em modules_update (aplica no boot); copiando module/ArchLinux para uso imediato sem reboot"
+      [ -d "$MODULE" ] || dief "modulo nao encontrado em $MODULE"
+      "${ADB[@]}" push "$MODULE" /data/local/tmp/ >/dev/null
+      PUSHED_MODULE=1
+    fi
   else
     [ -d "$MODULE" ] || dief "modulo nao encontrado em $MODULE"
     "${ADB[@]}" push "$MODULE" /data/local/tmp/ >/dev/null

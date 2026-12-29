@@ -11,7 +11,14 @@ mkdir -p "$OUT"
 
 # 1) modulo zip (<= 30 MB)
 rm -f "$OUT/ArchLinux-module-$VERSION.zip"
-( cd module && zip -qr "../$OUT/ArchLinux-module-$VERSION.zip" ArchLinux )
+# formato de modulo KernelSU/Magisk: module.prop na RAIZ do zip (ksud le "module.prop" direto do arquivo)
+( cd module/ArchLinux && zip -qr "../../$OUT/ArchLinux-module-$VERSION.zip" . )
+if ! unzip -Z1 "$OUT/ArchLinux-module-$VERSION.zip" | grep -qx "module.prop"; then
+  echo "build-release: zip do modulo sem module.prop na raiz" >&2; exit 1
+fi
+if unzip -Z1 "$OUT/ArchLinux-module-$VERSION.zip" | grep -q "^ArchLinux/"; then
+  echo "build-release: zip do modulo nao pode ter pasta ArchLinux/ na raiz" >&2; exit 1
+fi
 sz=$(stat -c %s "$OUT/ArchLinux-module-$VERSION.zip")
 if [ "$sz" -gt 31457280 ]; then
   echo "build-release: modulo zip ${sz}B > 30 MB (limite)" >&2; exit 1
