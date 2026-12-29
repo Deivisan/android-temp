@@ -50,6 +50,10 @@
   getenforce). Teste offline PASS.
 - Testes offline: config, adapt, arch-install, pc-install, pc-preflight, pc-verify,
   pc-windows (NOT_TESTED pwsh), sanitize, webui, archlinux-mounts (sudo) — **todos PASS**.
+- Auto-update do módulo: `module.prop` ganhou `updateJson` → `update.json` no `main`
+  (version/versionCode/zipUrl/changelog/sha256, gerado pelo `scripts/build-release.sh`);
+  KernelSU Next lê `version`, `versionCode`, `zipUrl`, `changelog` (confirmado no código do
+  manager) e oferece atualizar quando `versionCode` for maior.
 - Release v1.4.0 re-publicada com os zips atualizados (módulo 128022 B; pc-installer
   78542444 B).
 
