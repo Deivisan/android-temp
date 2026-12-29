@@ -1,0 +1,50 @@
+#!/system/bin/sh
+# build-rootfs.sh — gera o rootfs adaptado (sanitizado) a partir do chroot instalado
+# Roda no rodin: adb push rootfs/*.sh /data/local/tmp/ && adb shell "su -c 'sh /data/local/tmp/build-rootfs.sh'"
+# Saida: /data/local/tmp/rootfs-archlinuxarm-rodin-YYYYMMDD.tar.zst (+ .sha256)
+#
+# Env: ARCH_ROOT (/data/arch), ROOTFS_OUT (/data/local/tmp), ROOTFS_STAMP (YYYYMMDD)
+R=${ARCH_ROOT:-/data/arch}
+OUTDIR=${ROOTFS_OUT:-/data/local/tmp}
+STAMP=${ROOTFS_STAMP:-$(date +%Y%m%d)}
+OUT="$OUTDIR/rootfs-archlinuxarm-rodin-$STAMP.tar.zst"
+HERE=$(cd "$(dirname "$0")" && pwd)
+
+[ -d "$R/usr" ] || { echo "build-rootfs: chroot ausente em $R" >&2; exit 1; }
+[ -f "$HERE/sanitize.sh" ] || { echo "build-rootfs: sanitize.sh ausente em $HERE" >&2; exit 1; }
+
+# 1) para o sshd do chroot (se o pidfile existir e o processo viver)
+if [ -f "$R/run/sshd.pid" ]; then
+  _pid=$(cat "$R/run/sshd.pid" 2>/dev/null)
+  [ -n "$_pid" ] && kill "$_pid" 2>/dev/null
+  sleep 1
+fi
+
+# 2) desmonta tudo que estiver sob $R (ordem reversa) para o tar nao atravessar mounts
+awk -v r="$R" '$5 == r || index($5, r "/") == 1 {print $5}' /proc/mounts 2>/dev/null \
+  | awk '{a[NR]=$0} END{for(i=NR;i>=1;i--) print a[i]}' \
+  | while IFS= read -r mp; do [ -n "$mp" ] && umount -l "$mp" 2>/dev/null; done
+
+# 3) sanitiza (segredos/caches/historicos fora)
+ARCH_ROOT="$R" sh "$HERE/sanitize.sh" || { echo "build-rootfs: sanitize falhou" >&2; exit 1; }
+
+# 4) tar zstd com owners numericos/preservados
+rm -f "$OUT" "$OUT.sha256"
+if ! tar -cZpf "$OUT" --numeric-owner -C "$R" .; then
+  echo "build-rootfs: tar falhou" >&2
+  rm -f "$OUT"
+  exit 1
+fi
+
+# 5) sha256 + tamanho
+( cd "$OUTDIR" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" ) || { echo "build-rootfs: sha256 falhou" >&2; exit 1; }
+_sz=$(stat -c %s "$OUT" 2>/dev/null)
+_sha=$(awk '{print $1}' "$OUT.sha256")
+echo "OUT=$OUT"
+echo "SIZE=$_sz"
+echo "SHA256=$_sha"
+if [ -n "$_sz" ] && [ "$_sz" -ge 2147483648 ]; then
+  echo "build-rootfs: AVISO: arquivo >= 2 GB (limite de asset do GitHub)" >&2
+  exit 2
+fi
+exit 0
