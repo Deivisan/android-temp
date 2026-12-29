@@ -66,3 +66,28 @@
 - Ciclo E (`uninstall.sh` sem purge + reinstalar módulo) — não executado.
 - `pc/preflight.sh` contra aparelho real: ainda não rodado (adb caiu; testado só offline).
 - Reboot/WebUI no aparelho do Kazuma (ColorOS 17) — a confirmar pelo tester.
+
+
+## Incidente 19:43-19:53 (causa raiz: extracao --force sobre bind mounts do chroot)
+
+- O `install --source local --force` (Ciclo B, 19:43) extraiu o rootfs via `chroot $R tar`
+  **com os binds do chroot ativos**: `$R/mnt/data-android` -> `/data`, `$R/apex` -> `/apex`,
+  `$R/linkerconfig` -> `/linkerconfig`, `$R/mnt/sdcard` -> `/storage/emulated/0`.
+  O tarball tem as entradas de diretorio desses mountpoints como `drwx------ 0/0`; o tar
+  aplicou `chmod 700 root:root` **no host** (/data ctime 19:43:11; /apex, /linkerconfig
+  ctime 19:43:34).
+- Consequencia: apps/servicos sem traverse em `/data` e `/apex` -> `EACCES` (webview_zygote,
+  app zygotes, gms), `system_server` morreu 19:46:41 (`FATAL EXCEPTION IN SYSTEM PROCESS:
+  NetworkStats` NPE ao ler /data/system/netstats) e o Android ficou em loop de zygote (o
+  "desligou" visto pelo Deivi). Nada foi causado pelo kernel/reboot nosso: ctime prova o
+  horario do tar.
+- **Correcao no repo** (commit `e7b1698`): `arch-install` agora chama
+  `unmount_chroot_mounts` (umount -l de tudo sob `$R`, mais profundo primeiro) antes de
+  qualquer extracao; teste c2 cobre a ordem e que $R em si nao e desmontado.
+- **Recuperacao**: reboot as 19:53 restaurou /data (771 system:system), /apex (755),
+  /linkerconfig (755), /storage/emulated/0 (2770); init reaplicou perms. Modulo subiu:
+  boot.log 18/18 montagens, sshd pid 5277 na 2222, `archctl doctor` ok=31 falhas=0,
+  system_server/zygote/ssh/arch-enter KAZUMA ok.
+- `ksud module install` do zip corrigido (module.prop na raiz) validado de novo: "Module
+  installed successfully!" (fica em `/data/adb/modules_update/ArchLinux`, aplica no boot;
+  o anterior falhou porque /data estava 700 root no momento).
