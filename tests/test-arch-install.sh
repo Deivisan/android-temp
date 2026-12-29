@@ -84,21 +84,24 @@ chmod 755 "$B"/*
 # Template de rootfs que o tar fake "extrai" (ja adaptado, exceto os fixes que o adapt vai aplicar)
 TPL=$T/template
 mkdir -p "$TPL/etc/profile.d" "$TPL/etc/zsh" "$TPL/etc/ssh/sshd_config.d" \
-         "$TPL/usr/bin" "$TPL/usr/share/zoneinfo/America" "$TPL/home/deivi/.local/bin" \
+         "$TPL/usr/bin" "$TPL/usr/share/zoneinfo/America" "$TPL/root/.local/bin" \
          "$TPL/root" "$TPL/var/tmp"
-for b in zsh sshd git sudo curl; do touch "$TPL/usr/bin/$b"; chmod 755 "$TPL/usr/bin/$b"; done
+for b in zsh sshd git sudo curl eza bat fd fzf zoxide rg; do touch "$TPL/usr/bin/$b"; chmod 755 "$TPL/usr/bin/$b"; done
 printf '[options]\nCheckSpace\n#DisableSandboxFilesystem\nDownloadUser = alpm\n' > "$TPL/etc/pacman.conf"
 ln -sf /run/systemd/resolve/resolv.conf "$TPL/etc/resolv.conf"
 printf '127.0.0.1 localhost\n' > "$TPL/etc/hosts"
-echo 'deivi:x:1001:1001::/home/deivi:/usr/bin/zsh' > "$TPL/etc/passwd"
+echo 'root:x:0:0::/root:/bin/bash' > "$TPL/etc/passwd"
+printf 'root::19000:0:99999:7:::\n' > "$TPL/etc/shadow"
+printf '#!/bin/sh\n' > "$TPL/root/.gitconfig"
+echo 'name=root' > "$TPL/root/.gitconfig"
 echo '%wheel ALL=(ALL:ALL) ALL' > "$TPL/etc/sudoers"
 touch "$TPL/etc/ssh/ssh_host_ed25519_key"
 touch "$TPL/usr/share/zoneinfo/America/Bahia"
 printf 'case $( /usr/bin/tty ) in\n' > "$TPL/etc/profile.d/gpm.sh"
 printf "emulate sh -c 'source /etc/profile'\n" > "$TPL/etc/zsh/zprofile"
-printf '#!/bin/sh\necho fake\n' > "$TPL/home/deivi/.local/bin/OpenCode-Rodin"
-chmod 755 "$TPL/home/deivi/.local/bin/OpenCode-Rodin"
-ln -sf OpenCode-Rodin "$TPL/home/deivi/.local/bin/opencode"
+printf '#!/bin/sh\necho fake\n' > "$TPL/root/.local/bin/OpenCode-Rodin"
+chmod 755 "$TPL/root/.local/bin/OpenCode-Rodin"
+ln -sf OpenCode-Rodin "$TPL/root/.local/bin/opencode"
 
 FAKE_TAR=$T/rootfs.tar.zst
 printf 'rootfstarball' > "$FAKE_TAR"
@@ -108,6 +111,7 @@ SHA=$(sha256sum "$FAKE_TAR" | awk '{print $1}')
 MOD=$T/mod
 mkdir -p "$MOD/bin"
 cp "$REPO/module/ArchLinux/bin/adapt" "$MOD/bin/adapt"
+cp -a "$REPO/module/ArchLinux/share" "$MOD/share"
 cat > "$MOD/bin/archctl" <<'X'
 #!/bin/bash
 echo "archctl $*" >> "$FAKE_LOG/archctl.log"
@@ -216,13 +220,11 @@ AI_CONFIG="$T/config.env" sh "$ENGINE" install --source local "$FAKE_TAR" >/dev/
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItestkey tester@pc\n' > "$T/key.pub"
 sh "$ENGINE" key add "$T/key.pub" >/dev/null
 grep -q 'tester@pc' "$AI_ROOT/root/.ssh/authorized_keys"
-grep -q 'tester@pc' "$AI_ROOT/home/deivi/.ssh/authorized_keys"
+[ ! -e "$AI_ROOT/home/deivi/.ssh/authorized_keys" ]
 [ "$(stat -c %a "$AI_ROOT/root/.ssh/authorized_keys")" = 600 ]
-[ "$(stat -c %a "$AI_ROOT/home/deivi/.ssh/authorized_keys")" = 600 ]
-grep -q 'chown 1001:1001 .*home/deivi/.ssh' "$T/log/chown.log"
 # idempotente (nao duplica)
 sh "$ENGINE" key add "$T/key.pub" >/dev/null
-[ "$(grep -c 'tester@pc' "$AI_ROOT/home/deivi/.ssh/authorized_keys")" = 1 ]
+[ "$(grep -c 'tester@pc' "$AI_ROOT/root/.ssh/authorized_keys")" = 1 ]
 
 # (g) termux: app instalado mas nunca aberto (sem files/home)
 rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR"

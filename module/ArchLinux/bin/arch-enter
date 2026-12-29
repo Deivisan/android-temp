@@ -2,7 +2,7 @@
 # arch-enter — entrada oficial no chroot Arch Linux ARM do rodin
 #
 # Uso:
-#   arch-enter                 -> shell interativo (root, HOME=/home/deivi)
+#   arch-enter                 -> shell interativo (root, HOME=/root)
 #   arch-enter -c "comando"    -> executa comando e sai
 #
 # Aplica a mesma política de montagens do archctl, valida o marker e só então
@@ -202,13 +202,13 @@ if [ "$1" = "-c" ]; then
   INNER_GUEST=/tmp/${INNER_HOST##*/}
   trap 'rm -f -- "$INNER_HOST"' EXIT INT TERM
   {
-    printf 'export HOME=/home/deivi\n'
-    printf 'source /home/deivi/.zshrc 2>/dev/null\n'
+    printf 'export HOME=/root\n'
+    printf 'source /root/.zshrc 2>/dev/null\n'
     printf '%s\n' "$*"
   } > "$INNER_HOST"
   chmod 600 "$INNER_HOST"
   chroot "$R" /usr/bin/env -i \
-    HOME=/home/deivi \
+    HOME=/root \
     TERM="$TERM" \
     LANG="$LANG" \
     TMPDIR=/tmp \
@@ -223,7 +223,7 @@ if [ "$1" = "-c" ]; then
 fi
 
 exec chroot "$R" /usr/bin/env -i \
-  HOME=/home/deivi \
+  HOME=/root \
   TERM="$TERM" \
   LANG="$LANG" \
   TMPDIR=/tmp \

@@ -1,13 +1,14 @@
 #!/system/bin/sh
 # build-rootfs.sh — gera o rootfs adaptado (sanitizado) a partir do chroot instalado
 # Roda no rodin: adb push rootfs/*.sh /data/local/tmp/ && adb shell "su -c 'sh /data/local/tmp/build-rootfs.sh'"
-# Saida: /data/local/tmp/rootfs-archlinuxarm-rodin-YYYYMMDD.tar.zst (+ .sha256)
+# Saida: /data/local/tmp/rootfs-archlinuxarm-rodin-YYYYMMDD.tar.gz (+ .sha256)
+# (gzip: o zstd CLI do rodin 6.6.166-4k responde "error 11 Unsupported parameter")
 #
 # Env: ARCH_ROOT (/data/arch), ROOTFS_OUT (/data/local/tmp), ROOTFS_STAMP (YYYYMMDD)
 R=${ARCH_ROOT:-/data/arch}
 OUTDIR=${ROOTFS_OUT:-/data/local/tmp}
 STAMP=${ROOTFS_STAMP:-$(date +%Y%m%d)}
-OUT="$OUTDIR/rootfs-archlinuxarm-rodin-$STAMP.tar.zst"
+OUT="$OUTDIR/rootfs-archlinuxarm-rodin-$STAMP.tar.gz"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 [ -d "$R/usr" ] || { echo "build-rootfs: chroot ausente em $R" >&2; exit 1; }
@@ -30,7 +31,7 @@ ARCH_ROOT="$R" sh "$HERE/sanitize.sh" || { echo "build-rootfs: sanitize falhou" 
 
 # 4) tar zstd com owners numericos/preservados
 rm -f "$OUT" "$OUT.sha256"
-if ! tar -cZpf "$OUT" --numeric-owner -C "$R" .; then
+if ! tar -czpf "$OUT" --numeric-owner -C "$R" .; then
   echo "build-rootfs: tar falhou" >&2
   rm -f "$OUT"
   exit 1

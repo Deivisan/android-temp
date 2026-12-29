@@ -1,13 +1,14 @@
 #!/system/bin/sh
 # adapt — fixes idempotentes do chroot Arch Linux ARM (rodin)
 #
-# Uso: adapt [files|user|ssh|packages|opencode|all]   (default: all)
+# Uso: adapt [files|user|profile|ssh|packages|opencode|all]   (default: all)
 # Env: ARCH_ROOT (/data/arch), ARCH_HOST_ROOT (/), ADAPT_CONFIG ($MODDIR/config.env)
 #
 # files    : resolv.conf (arquivo regular), hosts, localtime, gpm/zprofile, pacman.conf
 #            (DisableSandboxFilesystem; sem CheckSpace)
 # packages : garante zsh openssh git sudo curl (pacman-key + pacman -Syu) se faltarem
-# user     : usuario deivi (uid 1001, wheel, zsh) + sudoers %wheel
+# user     : root sem senha, hostname KAZUMA, ~/Projetos, .gitconfig
+# profile  : zsh Kazuma (DevSan-Zsh rodin) + prompt KAZUMA.md + opencode.jsonc
 # ssh      : drop-in sshd 10-rodin.conf (Port 2222, so chave) + host keys
 # opencode : OpenCode Rodin (Rust LTS) em ~/.local/bin/OpenCode-Rodin + symlink opencode
 
@@ -61,6 +62,21 @@ do_files() {
     fail "hosts nao pode ser escrito"; rc=1
   fi
 
+  if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "KAZUMA" ]; then
+    ok "hostname KAZUMA"
+  elif printf 'KAZUMA\n' > "$R/etc/hostname" 2>/dev/null; then
+    ok "hostname definido: KAZUMA"
+  else
+    fail "nao consegui escrever /etc/hostname"; rc=1
+  fi
+  if grep -qE '^127\.0\.1\.1[[:space:]]+KAZUMA([[:space:]]|$)' "$R/etc/hosts" 2>/dev/null; then
+    ok "hosts com 127.0.1.1 KAZUMA"
+  elif printf '127.0.1.1 KAZUMA\n' >> "$R/etc/hosts" 2>/dev/null; then
+    ok "hosts: 127.0.1.1 KAZUMA"
+  else
+    warn "nao consegui adicionar 127.0.1.1 KAZUMA ao hosts"
+  fi
+
   if [ -e "$R/etc/localtime" ] || [ -L "$R/etc/localtime" ]; then
     ok "localtime -> $(readlink "$R/etc/localtime" 2>/dev/null)"
   elif [ -f "$R/usr/share/zoneinfo/America/Bahia" ] && ln -sf /usr/share/zoneinfo/America/Bahia "$R/etc/localtime" 2>/dev/null; then
@@ -88,6 +104,18 @@ do_files() {
       ok "zprofile silenciado"
     else
       warn "nao consegui escrever em zprofile"; rc=1
+    fi
+  fi
+
+  LB=$R/etc/profile.d/10-local-bin.sh
+  if [ -f "$LB" ]; then
+    ok "profile.d local-bin (~/.local/bin no PATH)"
+  else
+    mkdir -p "$R/etc/profile.d" 2>/dev/null
+    if printf '%s\n' 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac' > "$LB" 2>/dev/null; then
+      ok "profile.d local-bin criado (~/.local/bin no PATH)"
+    else
+      warn "nao consegui criar profile.d/10-local-bin.sh"; rc=1
     fi
   fi
 
@@ -124,11 +152,11 @@ do_files() {
 
 do_packages() {
   rc=0; need=0
-  for b in /usr/bin/zsh /usr/bin/sshd /usr/bin/git /usr/bin/sudo /usr/bin/curl; do
+  for b in /usr/bin/zsh /usr/bin/sshd /usr/bin/git /usr/bin/sudo /usr/bin/curl /usr/bin/eza /usr/bin/bat /usr/bin/fd /usr/bin/fzf /usr/bin/zoxide /usr/bin/rg; do
     [ -x "$R$b" ] || need=1
   done
   if [ "$need" = 0 ]; then
-    ok "pacotes base presentes (zsh openssh git sudo curl)"
+    ok "pacotes base presentes (zsh openssh git sudo curl eza bat fd fzf zoxide rg)"
     return 0
   fi
   mount_min
@@ -140,8 +168,8 @@ do_packages() {
     fi
   fi
   if [ "$rc" = 0 ]; then
-    if run_chroot 'pacman -Syu --noconfirm && pacman -S --noconfirm --needed zsh openssh git sudo curl'; then
-      ok "pacotes base instalados (zsh openssh git sudo curl)"
+    if run_chroot 'pacman -Syu --noconfirm && pacman -S --noconfirm --needed zsh openssh git sudo curl eza bat fd fzf zoxide ripgrep'; then
+      ok "pacotes base instalados (zsh openssh git sudo curl eza bat fd fzf zoxide rg)"
     else
       fail "pacman -Syu/-S falhou"; rc=1
     fi
@@ -151,26 +179,73 @@ do_packages() {
 
 do_user() {
   rc=0
-  if grep -q '^deivi:' "$R/etc/passwd" 2>/dev/null; then
-    ok "usuario deivi existe"
-  else
-    mount_min
-    if run_chroot 'useradd -m -s /usr/bin/zsh -G wheel deivi'; then
-      ok "usuario deivi criado (wheel, zsh)"
+  # root sem senha (campo 2 do /etc/shadow vazio)
+  S=$R/etc/shadow
+  if [ -f "$S" ]; then
+    if awk -F: '$1=="root" && $2=="" {f=1} END{exit(f?0:1)}' "$S"; then
+      ok "root sem senha (shadow vazio)"
+    elif awk -F: -v OFS=: '$1=="root"{$2=""} {print}' "$S" > "$S.adapt.tmp" 2>/dev/null && mv "$S.adapt.tmp" "$S" 2>/dev/null; then
+      chmod 600 "$S" 2>/dev/null
+      ok "root sem senha (shadow limpo)"
     else
-      fail "useradd deivi"; rc=1
+      fail "nao consegui limpar a senha do root em $S"; rc=1
     fi
+  else
+    fail "shadow ausente ($S)"; rc=1
   fi
-  if grep -q '^%wheel ALL=(ALL:ALL) ALL' "$R/etc/sudoers" 2>/dev/null; then
-    ok "sudoers %wheel"
-  elif [ -f "$R/etc/sudoers" ]; then
-    if printf '%%wheel ALL=(ALL:ALL) ALL\n' >> "$R/etc/sudoers" 2>/dev/null; then
-      ok "sudoers %wheel adicionado"
-    else
-      fail "sudoers nao pode ser escrito"; rc=1
-    fi
+  # ~/Projetos (vazia; repos clonados depois do gh auth login)
+  if [ -d "$R/root/Projetos" ]; then
+    ok "~/Projetos existe"
+  elif mkdir -p "$R/root/Projetos" 2>/dev/null; then
+    ok "~/Projetos criada"
   else
-    fail "sudoers ausente (instale sudo)"; rc=1
+    fail "nao consegui criar ~/Projetos"; rc=1
+  fi
+  # git config segura (sem chaves)
+  G=$R/root/.gitconfig
+  if [ -f "$G" ] && grep -q 'defaultBranch' "$G" 2>/dev/null; then
+    ok ".gitconfig do root presente"
+  elif [ -f "$G" ]; then
+    printf '\n[init]\n\tdefaultBranch = main\n' >> "$G" 2>/dev/null && ok ".gitconfig: defaultBranch=main" || { warn "nao editei .gitconfig"; }
+  else
+    printf '[init]\n\tdefaultBranch = main\n[core]\n\teditor = nano\n' > "$G" 2>/dev/null && ok ".gitconfig do root (defaultBranch=main)" || { warn "nao criei .gitconfig"; }
+  fi
+  return $rc
+}
+
+do_profile() {
+  rc=0
+  SHARE="$MOD/share/kazuma"
+  mkdir -p "$R/root/.config/devsan/kazuma" "$R/root/.config/opencode" 2>/dev/null
+  P=$R/root/.config/devsan/kazuma/profile.zsh
+  if [ ! -f "$SHARE/profile.zsh" ]; then
+    fail "share/kazuma/profile.zsh ausente em $SHARE"; rc=1
+  elif cmp -s "$SHARE/profile.zsh" "$P" 2>/dev/null; then
+    ok "profile zsh Kazuma atualizado"
+  elif cp "$SHARE/profile.zsh" "$P" 2>/dev/null; then
+    ok "profile zsh Kazuma instalado"
+  else
+    fail "nao consegui instalar o profile zsh"; rc=1
+  fi
+  Z=$R/root/.zshrc
+  if [ -f "$Z" ] && grep -q 'devsan/kazuma/profile.zsh' "$Z" 2>/dev/null; then
+    ok "~/.zshrc carrega o profile Kazuma"
+  else
+    {
+      [ -f "$Z" ] && printf '\n'
+      printf '# Kazuma — DevSan-Zsh (rodin, root)\n'
+      printf '[[ -f /root/.config/devsan/kazuma/profile.zsh ]] && source /root/.config/devsan/kazuma/profile.zsh\n'
+    } >> "$Z" 2>/dev/null && ok "~/.zshrc aponta para o profile Kazuma" || { fail "nao consegui escrever ~/.zshrc"; rc=1; }
+  fi
+  if [ -f "$SHARE/KAZUMA.md" ] && cp "$SHARE/KAZUMA.md" "$R/root/.config/opencode/KAZUMA.md" 2>/dev/null; then
+    ok "prompt do OpenCode (KAZUMA.md)"
+  else
+    fail "nao instalei KAZUMA.md em ~/.config/opencode"; rc=1
+  fi
+  if [ -f "$SHARE/opencode.jsonc" ] && cp "$SHARE/opencode.jsonc" "$R/root/.config/opencode/opencode.jsonc" 2>/dev/null; then
+    ok "opencode.jsonc (agente kazuma · modelo opencode/muse-ember-1.1-free)"
+  else
+    fail "nao instalei opencode.jsonc em ~/.config/opencode"; rc=1
   fi
   return $rc
 }
@@ -205,8 +280,8 @@ EOF
 }
 
 do_opencode() {
-  BIN="$R/home/deivi/.local/bin/OpenCode-Rodin"
-  if [ -x "$BIN" ] && [ -L "$R/home/deivi/.local/bin/opencode" ]; then
+  BIN="$R/root/.local/bin/OpenCode-Rodin"
+  if [ -x "$BIN" ] && [ -L "$R/root/.local/bin/opencode" ]; then
     ok "OpenCode-Rodin ja instalado"
     return 0
   fi
@@ -230,15 +305,11 @@ do_opencode() {
   fi
   src=$(find "$td" -type f -name OpenCode-Rodin 2>/dev/null | head -1)
   [ -n "$src" ] || { fail "OpenCode-Rodin nao esta no tar"; rm -rf "$td"; return 1; }
-  mkdir -p "$R/home/deivi/.local/bin"
+  mkdir -p "$R/root/.local/bin"
   if ! cp "$src" "$BIN" || ! chmod 755 "$BIN"; then
     fail "instalar OpenCode-Rodin falhou"; rm -rf "$td"; return 1
   fi
-  ln -sf OpenCode-Rodin "$R/home/deivi/.local/bin/opencode"
-  if [ "$(id -u)" = 0 ]; then
-    chown 1001:1001 "$BIN" "$R/home/deivi/.local/bin" 2>/dev/null
-    chown -h 1001:1001 "$R/home/deivi/.local/bin/opencode" 2>/dev/null
-  fi
+  ln -sf OpenCode-Rodin "$R/root/.local/bin/opencode"
   rm -rf "$td"
   ok "OpenCode-Rodin instalado (~/.local/bin/OpenCode-Rodin + symlink opencode)"
   return 0
@@ -250,17 +321,19 @@ case "$cmd" in
   files)    do_files || rc=1 ;;
   packages) do_packages || rc=1 ;;
   user)     do_user || rc=1 ;;
+  profile)  do_profile || rc=1 ;;
   ssh)      do_ssh || rc=1 ;;
   opencode) do_opencode || rc=1 ;;
   all)
     do_files || rc=1
     do_packages || rc=1
     do_user || rc=1
+    do_profile || rc=1
     do_ssh || rc=1
     do_opencode || rc=1
     ;;
   *)
-    echo "uso: adapt [files|user|ssh|packages|opencode|all]" >&2
+    echo "uso: adapt [files|user|profile|ssh|packages|opencode|all]" >&2
     exit 2
     ;;
 esac

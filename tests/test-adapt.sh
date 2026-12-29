@@ -5,8 +5,9 @@ cd "$(dirname "$0")/.."
 T=$(mktemp -d "${TMPDIR:-/tmp}/test-adapt.XXXXXX")
 trap 'rm -rf -- "$T"' EXIT INT TERM
 R=$T/root
-mkdir -p "$R/etc/profile.d" "$R/etc/zsh" "$R/usr/share/zoneinfo/America" "$R/etc/ssh/sshd_config.d" "$R/usr/bin" "$R/home/deivi/.local/bin"
+mkdir -p "$R/etc/profile.d" "$R/etc/zsh" "$R/usr/share/zoneinfo/America" "$R/etc/ssh/sshd_config.d" "$R/usr/bin" "$R/root/.local/bin"
 echo 'NAME="Arch Linux ARM"' > "$R/etc/os-release"
+printf 'root:\$6\$hash:19000:0:99999:7:::\n' > "$R/etc/shadow"
 cat > "$R/etc/pacman.conf" <<'X'
 [options]
 CheckSpace
@@ -28,14 +29,36 @@ grep -q '^DisableSandboxFilesystem$' "$R/etc/pacman.conf"
 grep -q '^#CheckSpace$' "$R/etc/pacman.conf"
 ! grep -q '^CheckSpace$' "$R/etc/pacman.conf"
 grep -q localhost "$R/etc/hosts"
+[ "$(cat "$R/etc/hostname")" = KAZUMA ]
+grep -qE '^127\.0\.1\.1[[:space:]]+KAZUMA$' "$R/etc/hosts"
 [ "$(readlink "$R/etc/localtime")" = /usr/share/zoneinfo/America/Bahia ]
 grep -q '/usr/bin/tty 2>/dev/null' "$R/etc/profile.d/gpm.sh"
 grep -q "source /etc/profile' 2>/dev/null" "$R/etc/zsh/zprofile"
+[ -f "$R/etc/profile.d/10-local-bin.sh" ]
+grep -q 'HOME/.local/bin' "$R/etc/profile.d/10-local-bin.sh"
 
 # idempotencia
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt files
 [ "$(grep -c '^DisableSandboxFilesystem$' "$R/etc/pacman.conf")" = 1 ]
 [ "$(grep -c nameserver "$R/etc/resolv.conf")" = 2 ]
+
+# user: root sem senha, ~/Projetos, gitconfig
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt user
+awk -F: '$1=="root" && $2=="" {f=1} END{exit(f?0:1)}' "$R/etc/shadow"
+[ -d "$R/root/Projetos" ]
+grep -q 'defaultBranch = main' "$R/root/.gitconfig"
+
+# profile: zsh Kazuma + prompt + opencode.jsonc
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
+[ -f "$R/root/.config/devsan/kazuma/profile.zsh" ]
+grep -q 'devsan/kazuma/profile.zsh' "$R/root/.zshrc"
+grep -q 'KAZUMA' "$R/root/.config/devsan/kazuma/profile.zsh"
+grep -q 'default_agent' "$R/root/.config/opencode/opencode.jsonc"
+grep -q 'muse-ember-1.1-free' "$R/root/.config/opencode/opencode.jsonc"
+[ -f "$R/root/.config/opencode/KAZUMA.md" ]
+# idempotente (nao duplica o source no .zshrc)
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
+[ "$(grep -c 'devsan/kazuma/profile.zsh' "$R/root/.zshrc")" = 1 ]
 
 # opencode: fake curl/tar
 mkdir -p "$T/bin"
@@ -67,9 +90,9 @@ OPENCODE_SHA256=$SHA
 X
 
 ARCH_ROOT=$R ADAPT_CONFIG=$T/config.env sh module/ArchLinux/bin/adapt opencode
-[ -x "$R/home/deivi/.local/bin/OpenCode-Rodin" ]
-[ -L "$R/home/deivi/.local/bin/opencode" ]
-[ "$(readlink "$R/home/deivi/.local/bin/opencode")" = OpenCode-Rodin ]
+[ -x "$R/root/.local/bin/OpenCode-Rodin" ]
+[ -L "$R/root/.local/bin/opencode" ]
+[ "$(readlink "$R/root/.local/bin/opencode")" = OpenCode-Rodin ]
 # idempotente: nao baixa de novo
 before=$(wc -l < "$FAKE_CURL_LOG")
 ARCH_ROOT=$R ADAPT_CONFIG=$T/config.env sh module/ArchLinux/bin/adapt opencode
@@ -77,7 +100,7 @@ after=$(wc -l < "$FAKE_CURL_LOG")
 [ "$before" = "$after" ]
 
 # sha errado -> falha
-rm -f "$R/home/deivi/.local/bin/OpenCode-Rodin"
+rm -f "$R/root/.local/bin/OpenCode-Rodin"
 cat > "$T/config-bad.env" <<X
 OPENCODE_URL=https://example.invalid/opencode-rodin-v2.5.1-rodin.4-linux-arm64.tar.gz
 OPENCODE_SHA256=0000000000000000000000000000000000000000000000000000000000000000
@@ -85,6 +108,6 @@ X
 if ARCH_ROOT=$R ADAPT_CONFIG=$T/config-bad.env sh module/ArchLinux/bin/adapt opencode >/dev/null 2>&1; then
   echo "FAIL: adapt aceitou sha errado" >&2; exit 1
 fi
-[ ! -e "$R/home/deivi/.local/bin/OpenCode-Rodin" ]
+[ ! -e "$R/root/.local/bin/OpenCode-Rodin" ]
 
 echo "PASS: adapt files/opencode (fixes, idempotencia, sha)"

@@ -67,18 +67,16 @@ acquire_lock() {
 
 release_lock() { rm -rf "$LOCK" 2>/dev/null; }
 
-key_add_file() { # arquivo pubkey
+key_add_file() { # arquivo pubkey — vai so para /root/.ssh (usuario root)
   _k=$1
   [ -f "$_k" ] || return 1
-  mkdir -p "$R/root/.ssh" "$R/home/deivi/.ssh" || return 1
-  chmod 700 "$R/root/.ssh" "$R/home/deivi/.ssh" 2>/dev/null
+  mkdir -p "$R/root/.ssh" || return 1
+  chmod 700 "$R/root/.ssh" 2>/dev/null
   while IFS= read -r _line || [ -n "$_line" ]; do
     [ -n "$_line" ] || continue
     grep -Fxq -- "$_line" "$R/root/.ssh/authorized_keys" 2>/dev/null || printf '%s\n' "$_line" >> "$R/root/.ssh/authorized_keys"
-    grep -Fxq -- "$_line" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null || printf '%s\n' "$_line" >> "$R/home/deivi/.ssh/authorized_keys"
   done < "$_k"
-  chmod 600 "$R/root/.ssh/authorized_keys" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null
-  chown 1001:1001 "$R/home/deivi/.ssh" "$R/home/deivi/.ssh/authorized_keys" 2>/dev/null
+  chmod 600 "$R/root/.ssh/authorized_keys" 2>/dev/null
   chown 0:0 "$R/root/.ssh" "$R/root/.ssh/authorized_keys" 2>/dev/null
   return 0
 }
@@ -310,7 +308,7 @@ case "$_cmd" in
   termux)    cmd_termux "$@" ;;
   key)
     if [ "${1:-}" = add ] && [ -n "${2:-}" ]; then
-      key_add_file "$2" && say "chave adicionada (root + deivi)" || { printf 'arch-install: falha ao adicionar chave\n' >&2; exit 1; }
+      key_add_file "$2" && say "chave adicionada em /root/.ssh/authorized_keys" || { printf 'arch-install: falha ao adicionar chave\n' >&2; exit 1; }
     else
       printf 'uso: arch-install key add FILE\n' >&2; exit 2
     fi
