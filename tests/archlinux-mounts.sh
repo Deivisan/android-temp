@@ -17,7 +17,9 @@ set -eu
 pt=${@: -1}
 printf 'mount %s\n' "$*" >>"$ARCH_TEST_MOUNT_LOG"
 [[ ${ARCH_TEST_MOUNT_MODE:-ok} == ok ]] || exit 0
-printf '1 2 0:1 / %s rw - tmpfs tmpfs rw\n' "$pt" >>"$ARCH_TEST_MOUNTINFO"
+ft=tmpfs
+case " $* " in *" -t overlay "*) ft=overlay ;; esac
+printf '1 2 0:1 / %s rw - %s %s rw\n' "$pt" "$ft" "$ft" >>"$ARCH_TEST_MOUNTINFO"
 EOF
 cat >"$T/bin/mountpoint" <<'EOF'
 #!/bin/bash
