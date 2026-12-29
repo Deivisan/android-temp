@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build-release.sh — monta os zips/APKs do release v1.4.0 em out/ (rodar no PC, raiz do repo)
-# Requer: out/rootfs-archlinuxarm-rodin-*.tar.zst (+ .sha256) ja gerado no aparelho (Task 9)
+# Requer: out/rootfs-archlinuxarm-rodin-*.tar.gz (+ .sha256) ja gerado no aparelho (Task 9)
 # APKs fonte: APPSRC (default ~/.cache/tmp/opencode/rodin-install)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,8 +47,8 @@ rm -f "$OUT/pc-installer-$VERSION.zip"
 ( cd "$STAGE" && zip -qr "$OLDPWD/$OUT/pc-installer-$VERSION.zip" . )
 
 # 4) rootfs (precisa existir em out/)
-ROOTFS=$(ls "$OUT"/rootfs-archlinuxarm-rodin-*.tar.zst 2>/dev/null | head -1 || true)
-[ -n "$ROOTFS" ] || { echo "build-release: falta out/rootfs-archlinuxarm-rodin-*.tar.zst (rode build-rootfs.sh no aparelho e adb pull)" >&2; exit 1; }
+ROOTFS=$(ls "$OUT"/rootfs-archlinuxarm-rodin-*.tar.gz 2>/dev/null | head -1 || true)
+[ -n "$ROOTFS" ] || { echo "build-release: falta out/rootfs-archlinuxarm-rodin-*.tar.gz (rode build-rootfs.sh no aparelho e adb pull)" >&2; exit 1; }
 [ -f "$ROOTFS.sha256" ] || { echo "build-release: falta $ROOTFS.sha256" >&2; exit 1; }
 
 echo "OK:"
