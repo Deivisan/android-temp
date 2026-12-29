@@ -24,15 +24,15 @@ fi
 # 2) desmonta tudo que estiver sob $R (repete ate nao sobrar nada) para o tar nao atravessar mounts
 _i=0
 while [ "$_i" -lt 12 ]; do
-  _m=$(awk -v r="$R" '$5 == r || index($5, r "/") == 1 {print $5}' /proc/mounts 2>/dev/null | awk '{a[NR]=$0} END{for(i=NR;i>=1;i--) print a[i]}')
+  _m=$(awk -v r="$R" '$2 == r || index($2, r "/") == 1 {print $2}' /proc/mounts 2>/dev/null | awk '{a[NR]=$0} END{for(i=NR;i>=1;i--) print a[i]}')
   [ -n "$_m" ] || break
   printf '%s\n' "$_m" | while IFS= read -r mp; do [ -n "$mp" ] && umount -l "$mp" 2>/dev/null; done
   _i=$((_i + 1)); sleep 1
 done
-_left=$(awk -v r="$R" '$5 == r || index($5, r "/") == 1 {print $5}' /proc/mounts 2>/dev/null | wc -l | tr -d ' ')
+_left=$(awk -v r="$R" '$2 == r || index($2, r "/") == 1 {print $2}' /proc/mounts 2>/dev/null | wc -l | tr -d ' ')
 if [ "$_left" != 0 ]; then
   echo "build-rootfs: ainda ha $_left montagem(ns) sob $R depois de tentar desmontar; rode 'archctl repair' e tente de novo" >&2
-  awk -v r="$R" '$5 == r || index($5, r "/") == 1 {print "  " $5}' /proc/mounts >&2
+  awk -v r="$R" '$2 == r || index($2, r "/") == 1 {print "  " $2}' /proc/mounts >&2
   exit 1
 fi
 
