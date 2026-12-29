@@ -5,7 +5,7 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/archlinux-mounts.XXXXXX")
 trap 'rm -rf -- "$T"' EXIT INT TERM
-mkdir -p "$T/module/bin" "$T/bin" "$T/root/usr" "$T/root/etc" "$T/host"/{dev/pts,sys/fs/selinux,system,apex,linkerconfig,vendor,storage/emulated/0,data}
+mkdir -p "$T/module/bin" "$T/bin" "$T/root/usr" "$T/root/etc" "$T/host"/{dev/pts,dev/binderfs,sys/fs/selinux,system,apex,linkerconfig,vendor,storage/emulated/0,data}
 cp "$REPO/module/ArchLinux/bin/archctl" "$T/module/bin/archctl"
 cp "$REPO/module/ArchLinux/bin/arch-enter" "$T/module/bin/arch-enter"
 : > "$T/mountinfo"
@@ -54,10 +54,14 @@ export ARCHCTL_MOUNTINFO="$T/mountinfo"
 
 sh "$T/module/bin/archctl" mounts >"$T/archctl.out"
 [[ -f "$T/root/run/.devsan-mounts-ok" ]]
-grep -q '^version=2$' "$T/root/run/.devsan-mounts-ok"
-for key in dev devpts proc sys tmp run shm system apex linkerconfig sdcard data vendor selinuxfs vendor-ddk; do
+grep -q '^version=3$' "$T/root/run/.devsan-mounts-ok"
+for key in dev devpts proc sys run shm system apex linkerconfig sdcard data vendor selinuxfs vendor-ddk binderfs; do
   grep -q "^$key=1$" "$T/root/run/.devsan-mounts-ok"
 done
+! grep -q '^tmp=' "$T/root/run/.devsan-mounts-ok"
+grep -q "size=256M.*$T/root/run" "$T/mount.log"
+grep -q "$T/root/dev/binderfs" "$T/mount.log"
+! grep -Eq -- "(tmpfs|bind|rbind) $T/root/tmp( |$)" "$T/mount.log"
 [[ ! -e "$T/root/media/sdcard" && ! -e "$T/root/sdcard" ]]
 
 # Idempotência: a segunda execução não chama mount.

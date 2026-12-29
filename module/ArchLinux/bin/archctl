@@ -73,7 +73,6 @@ mount_policy() {
   printf 'devpts=%s\n' "$R/dev/pts"
   printf 'proc=%s\n' "$R/proc"
   printf 'sys=%s\n' "$R/sys"
-  printf 'tmp=%s\n' "$R/tmp"
   printf 'run=%s\n' "$R/run"
   printf 'shm=%s\n' "$R/dev/shm"
   printf 'system=%s\n' "$R/system"
@@ -86,6 +85,7 @@ mount_policy() {
   done
   [ -d "$HOST/vendor" ] && printf 'vendor-ddk=%s\n' "$R/mnt/vendor-ddk"
   [ -d "$HOST/sys/fs/selinux" ] && printf 'selinuxfs=%s\n' "$R/sys/fs/selinux"
+  [ -d "$HOST/dev/binderfs" ] && printf 'binderfs=%s\n' "$R/dev/binderfs"
   return 0
 }
 
@@ -96,7 +96,7 @@ write_mount_marker() {
   tmp=$(mktemp "$R/run/.devsan-mounts-ok.XXXXXX" 2>/dev/null) || return 1
   MARKTMP=$tmp
   {
-    printf 'version=2\nboot_id=%s\n' "$boot"
+    printf 'version=3\nboot_id=%s\n' "$boot"
     mount_policy | while IFS='=' read -r key pt; do
       if is_mounted "$pt"; then printf '%s=1\n' "$key"; else printf '%s=0\n' "$key"; fi
     done
@@ -183,14 +183,18 @@ do_mounts() {
     return 1
   fi
   mount --make-private "$R" 2>/dev/null || true
-  for d in dev dev/pts proc sys tmp run dev/shm system apex linkerconfig \
+  for d in dev dev/pts dev/binderfs proc sys tmp run dev/shm system apex linkerconfig \
            mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
     mkdir -p "$R/$d" 2>/dev/null
   done
 
-  # /run e /tmp são tmpfs antes de qualquer daemon ou marker de runtime.
-  try_mount "/tmp"           "$R/tmp"              tmpfs tmpfs mode=1777,nosuid,nodev
-  try_mount "/run"           "$R/run"              tmpfs tmpfs mode=755,nosuid,nodev
+  # v3: /tmp fica no disco (f2fs de /data) — nada de tmpfs (RAM). /run e /dev/shm tem teto.
+  if [ "$(top_fstype "$R/tmp")" = tmpfs ]; then
+    umount -l "$R/tmp" 2>/dev/null && info "tmpfs antigo de /tmp desmontado (v3: /tmp no disco)"
+    snapshot_mounts
+  fi
+  mkdir -p "$R/tmp" 2>/dev/null
+  try_mount "/run"           "$R/run"              tmpfs tmpfs mode=755,nosuid,nodev,size=256M
   try_mount "/dev"           "$R/dev"              rbind "$HOST/dev"
   try_mount "/dev/pts"       "$R/dev/pts"          rbind "$HOST/dev/pts"
   try_mount "/proc"          "$R/proc"             proc  -
@@ -198,6 +202,7 @@ do_mounts() {
   try_mount "/dev/shm"       "$R/dev/shm"          tmpfs tmpfs size=256M,mode=1777,nosuid,nodev
   try_overlay "/system"        "$R/system"           "$HOST/system"
   try_mount "/apex"          "$R/apex"             rbind "$HOST/apex"
+  [ -d "$HOST/dev/binderfs" ] && try_mount "/dev/binderfs" "$R/dev/binderfs" bind "$HOST/dev/binderfs"
   try_mount "/linkerconfig"  "$R/linkerconfig"     rbind "$HOST/linkerconfig"
   for p in vendor odm product system_ext; do
     [ -d "$HOST/$p" ] && try_overlay "/$p" "$R/$p" "$HOST/$p"
@@ -446,6 +451,11 @@ do_doctor() {
   while IFS='=' read -r k pt; do
     if is_mounted "$pt"; then ok "$k ($pt)"; else fail "$k nao montado ($pt)"; fi
   done < "$TMPF"
+  if [ "$(top_fstype "$R/tmp")" = tmpfs ]; then
+    fail "tmp em tmpfs (deveria ser disco) — rode 'archctl repair'"
+  else
+    ok "tmp no disco ($R/tmp)"
+  fi
   sec_end
 
   sec_begin "selinux"
