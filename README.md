@@ -1,7 +1,100 @@
-# Arch Linux ARM (chroot) — POCO X7 Pro (rodin)
+# Arch Linux ARM (chroot) — POCO X7 Pro (`rodin`) · **Kazuma**
 
-Módulo KernelSU Next e instalador de PC (Linux/Windows) para o chroot Arch Linux ARM em `/data/arch` no POCO X7 Pro (`rodin`, Android 17).
+Módulo KernelSU Next + instaladores de PC que deixam o POCO X7 Pro (`rodin`, Android 17)
+com um **Arch Linux ARM em chroot** (`/data/arch`) pronto para usar — sem PC depois de
+instalado, sem tocar em partição de sistema, boot ou bootloader.
 
-Instala pelo módulo (WebUI do KernelSU, sem PC) ou pelo PC com `adb` + `su`. Tudo vive em `/data`; nada de partição de sistema, boot ou bootloader.
+**O que vem no chroot:** root (único usuário, sem senha), hostname **KAZUMA**, zsh do
+DevSan-Zsh (prompt `▲ KAZUMA › … ❯`, aliases `atualizar`, `projetos`/`pj`, `oc`, `ssh`,
+`c`, `ff`, `s`, `ll`), `eza bat fd fzf zoxide ripgrep`, git/gh/curl/openssh, **OpenCode
+Rodin** (Rust LTS) em `~/.local/bin/opencode` com `opencode.jsonc` (agente **kazuma**
+principal, modelo free `opencode/deepseek-v4.1-flash-free`, prompt `KAZUMA.md`) e a pasta
+`~/Projetos` (vazia: clone com `gh` depois de `gh auth login`). Nenhuma chave ou
+credencial vem embutida.
 
-Roteiro completo e downloads nas [Releases](../../releases).
+## Requisitos
+
+- POCO X7 Pro (`rodin`), Android 17, **KernelSU Next** (root via `su`).
+- ≥ 5 GB livres em `/data`.
+- Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
+
+## Instalar pelo módulo (WebUI do KernelSU — **sem PC**)
+
+1. Baixe `ArchLinux-module-v1.4.0.zip` da [release v1.4.0](../../releases/tag/v1.4.0).
+2. KernelSU Next → **Módulos** → **Instalar de um arquivo** → escolha o zip.
+3. Abra a **WebUI** do módulo → **Instalar Arch** (baixa o rootfs pronto do release,
+   confere sha256, extrai, adapta e sobe o sshd). A barra mostra o estágio.
+4. Toque em **Instalar/Atualizar Termux** (se o Termux já existir de outro canal, avisa e
+   não desinstala).
+5. Abra o Termux → autorize o pedido de root do KernelSU (uma vez) → ele entra **direto**
+   no Arch, com tudo montado e sem banner.
+
+## Instalar pelo PC (Linux ou Windows)
+
+1. Baixe `pc-installer-v1.4.0.zip`, extraia.
+2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
+3. Flags: `--official` (baixa o tarball oficial + aplica os fixes), `--local ARQ.tar`
+   (offline), `--no-termux`, `--no-module`, `--serial SERIAL`.
+4. O instalador instala/atualiza Termux+API+Styling, empurra o módulo, cria
+   `~/.ssh/rodin_arch` (ed25519), instala a chave no aparelho, roda o motor e imprime
+   `ssh -p 2222 -i ~/.ssh/rodin_arch deivi@…` → na verdade `root@IP`.
+
+## Manual (no aparelho, como root)
+
+```sh
+sh /data/adb/modules/ArchLinux/bin/arch-install status --json
+sh /data/adb/modules/ArchLinux/bin/arch-install install            # rootfs do release
+sh /data/adb/modules/ArchLinux/bin/arch-install install --source official
+sh /data/adb/modules/ArchLinux/bin/arch-install install --force    # reextrai por cima (não apaga dados)
+sh /data/adb/modules/ArchLinux/bin/arch-install termux             # wrapper do Termux + .hushlogin
+sh /data/adb/modules/ArchLinux/bin/arch-install key add arquivo.pub
+sh /data/adb/modules/ArchLinux/bin/arch-install uninstall [--purge --yes]
+```
+
+`archctl doctor|repair|status|logs|test`, `arch-enter`, `arch-sshd start|stop|status`.
+
+## SSH
+
+Porta **2222**, somente chave (`/root/.ssh/authorized_keys`), host keys geradas no
+aparelho no install. O instalador de PC cria `~/.ssh/rodin_arch` e a envia.
+
+## Atualizar / desinstalar
+
+- Atualizar sistema no chroot: `atualizar` (pacman -Syu + checagens) ou `pacman -Syu`.
+- Atualizar OpenCode Rodin: release do fork (`Deivisan/opencode-rust-lts`), manual.
+- PC: `./uninstall.sh [--purge --yes]` (ou `uninstall.bat`). Sem `--purge`, preserva
+  `/data/arch`.
+
+## Problemas comuns (medidos no rodin, 29/12/2026)
+
+| Sintoma | Causa | Correção (o instalador já faz) |
+|---|---|---|
+| `resolv.conf: No such file` | symlink pendurado do tarball | `rm -f` antes de escrever (arquivo regular) |
+| `pacman: Landlock is not supported` | kernel sem `CONFIG_SECURITY_LANDLOCK` | `DisableSandboxFilesystem` no pacman.conf |
+| `could not determine cachedir mount point` | chroot é subdiretório de `/data` | `#CheckSpace` |
+| `pm`/`cmd` não acham binder | `/dev` do chroot é tmpfs | `mount --bind /dev/binderfs` + `ANDROID_ROOT=/system ANDROID_DATA=/mnt/data-android` + `/system/bin` no PATH |
+| Termux fecha com 127 | `~/.termux/shell` sem bit **setgid** (login exige `-G`) e teste `-x /data/adb/arch-enter` falhando (700) | wrapper `chmod 2755`, chama `su -c /data/adb/arch-enter` direto |
+| Termux mostra boas-vindas | motd do Termux | `~/.hushlogin` |
+| `/tmp` enchendo a RAM | tmpfs do 1.3 | política v3: `/tmp` no disco, `/run` 256M, `/dev/shm` 256M |
+| WebUI em branco | webroot com contexto `adb_data_file` | `chcon -R u:object_r:system_file:s0 webroot` (auto-cura no boot) |
+
+## Limites
+
+- Alvo: `rodin` com Android 17 + KernelSU Next. Não são testados outros aparelhos.
+- Nada toca `/system`, `/vendor`, `/boot`, slot, recovery, bootloader ou `fastboot`.
+- Rootfs do release: 955 MB (`.tar.gz`, sha256 no `config.env`); fallback oficial:
+  `arch-install install --source official` (~1,3 GB de download).
+- `opencode` no chroot usa o modelo free do OpenCode Zen; cota grátis pode esgotar
+  ("Free usage limit reached") — configure um provedor quando quiser.
+
+## Estrutura
+
+```
+module/ArchLinux/     módulo KSU v1.4.0 (archctl, arch-enter, arch-install, adapt,
+                      share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}, webroot/index.html)
+pc/                   install.sh/uninstall.sh (Linux) + install.ps1/.bat (Windows)
+rootfs/               sanitize.sh + build-rootfs.sh (geram o rootfs adaptado no aparelho)
+scripts/              build-release.sh (monta os zips do release)
+tests/                testes offline (mounts, adapt, arch-install, webui, pc, sanitize, config)
+docs/                 notas
+```
