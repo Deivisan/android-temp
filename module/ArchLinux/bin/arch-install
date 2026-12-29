@@ -265,13 +265,14 @@ unset LD_PRELOAD
 # /data/adb e 700 root: o Termux nao consegue stat/testar arch-enter; chama su direto
 exec su -c /data/adb/arch-enter
 EOF
-  chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid: o login do Termux so usa ~/.termux/shell se for -G
   : > "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux
   _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
   if [ -n "$_uid" ]; then
     chown -R "$_uid:$_uid" "$TERMUX/files/home" 2>/dev/null
     chown -h "$_uid:$_uid" "$TERMUX/files/home/.termux/shell" 2>/dev/null
   fi
+  chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid por ultimo (chown limpa o bit): login do Termux exige -G
+  chmod 644 "$TERMUX/files/home/.hushlogin" 2>/dev/null
   chcon -R u:object_r:app_data_file:s0 "$TERMUX/files" 2>/dev/null
   say "wrapper do Termux ok ($TERMUX/files/home/.termux/shell)"
   return 0
