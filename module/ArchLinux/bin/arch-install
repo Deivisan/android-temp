@@ -318,7 +318,13 @@ cmd_uninstall() {
     printf 'arch-install: --purge apaga %s (dados do chroot). Confirme com --yes\n' "$R" >&2
     exit 2
   fi
-  rm -f "$TERMUX/files/home/.termux/shell" 2>/dev/null
+  # devolve o Termux ao shell anterior (backup) ou remove o wrapper, sem tocar em dados
+  if [ -f "$TERMUX/files/home/.termux/shell" ] && grep -q arch-enter "$TERMUX/files/home/.termux/shell" 2>/dev/null; then
+    rm -f "$TERMUX/files/home/.termux/shell" 2>/dev/null
+    if [ -e "$TERMUX/files/home/.termux/shell.bak" ] || [ -L "$TERMUX/files/home/.termux/shell.bak" ]; then
+      mv -f "$TERMUX/files/home/.termux/shell.bak" "$TERMUX/files/home/.termux/shell" 2>/dev/null
+    fi
+  fi
   rm -f "$ADB/arch-enter" 2>/dev/null
   if [ -d "$TARGET" ]; then rm -rf "$TARGET" 2>/dev/null; fi
   if [ "$_purge" = 1 ]; then

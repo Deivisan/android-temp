@@ -226,6 +226,18 @@ grep -q 'tester@pc' "$AI_ROOT/root/.ssh/authorized_keys"
 sh "$ENGINE" key add "$T/key.pub" >/dev/null
 [ "$(grep -c 'tester@pc' "$AI_ROOT/root/.ssh/authorized_keys")" = 1 ]
 
+# backup do shell existente: termux guarda shell.bak e uninstall restaura
+rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR/files/home/.termux"
+printf '#!/bin/sh\necho shell-original\n' > "$AI_TERMUX_DIR/files/home/.termux/shell"
+chmod 755 "$AI_TERMUX_DIR/files/home/.termux/shell"
+sh "$ENGINE" termux >/dev/null
+[ -f "$AI_TERMUX_DIR/files/home/.termux/shell.bak" ]
+grep -q arch-enter "$AI_TERMUX_DIR/files/home/.termux/shell"
+mkdir -p "$AI_ROOT/usr"
+sh "$ENGINE" uninstall >/dev/null
+[ ! -e "$AI_TERMUX_DIR/files/home/.termux/shell.bak" ]
+grep -q shell-original "$AI_TERMUX_DIR/files/home/.termux/shell"
+
 # (g) termux: app instalado mas nunca aberto (sem files/home)
 rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR"
 sh "$ENGINE" termux >/dev/null
