@@ -24,6 +24,8 @@ HOST=${HOST%/}
 MOUNTINFO=${ARCHCTL_MOUNTINFO:-/proc/self/mountinfo}
 LOG=$MOD/log
 KSUD=${ARCHCTL_KSUD:-/data/adb/ksud}
+[ -x "$KSUD" ] || KSUD=/data/adb/ksu/bin/ksud
+[ -x "$KSUD" ] || KSUD=$(command -v ksud 2>/dev/null || echo /data/adb/ksud)
 MARKER=$R/run/.devsan-mounts-ok
 umask 077
 TMPF=$(mktemp "${TMPDIR:-/data/local/tmp}/.archctl.XXXXXX" 2>/dev/null) || {
@@ -228,6 +230,7 @@ do_mounts() {
 
 do_policy() {
   sec_begin "politica SELinux"
+  warn "apply em runtime: com SUSFS antigo pode quebrar apps (setcontext); prefira reiniciar (o boot aplica no post-fs-data)"
   if [ ! -x "$KSUD" ]; then
     fail "ksud ausente em $KSUD"
     sec_end
@@ -337,7 +340,9 @@ do_repair() {
   T0=$(now_ms)
   line "repair iniciado (modulo $MOD)"
   do_mounts
-  do_policy
+  # politica SELinux: aplicada no boot pelo post-fs-data. NAO reaplicar em runtime:
+  # com SUSFS v2.4.0 (KernelSU-Next #1735 / susfs MR28) um apply pos-boot pode
+  # quebrar selinux_android_setcontext de todos os apps (setcon Invalid argument).
   do_ttyfix
   do_files
   heal_webroot

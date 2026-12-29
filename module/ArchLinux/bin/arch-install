@@ -21,6 +21,7 @@ HOST=${HOST%/}
 ADB=${AI_ADB:-$HOST/data/adb}
 TARGET=${AI_TARGET_MODDIR:-$ADB/modules/ArchLinux}
 KSUD=${AI_KSUD:-$ADB/ksud}
+[ -x "$KSUD" ] || KSUD=$ADB/ksu/bin/ksud
 TERMUX=${AI_TERMUX_DIR:-/data/data/com.termux}
 CONFIG=${AI_CONFIG:-$MODDIR/config.env}
 STATUS="$TMPD/arch-install.status"
@@ -217,9 +218,9 @@ cmd_install() {
       find "$TARGET/webroot" -type f -exec chmod 644 {} + 2>/dev/null
       chcon -R u:object_r:system_file:s0 "$TARGET/webroot" 2>/dev/null
     fi
-    if [ -x "$KSUD" ] && [ -f "$TARGET/sepolicy.rule" ]; then
-      "$KSUD" sepolicy apply "$TARGET/sepolicy.rule" >/dev/null 2>&1 || warn "ksud sepolicy apply falhou"
-    fi
+    # politica SELinux NAO e aplicada em runtime (bug SUSFS v2.4.0 / KSU-Next #1735 quebra setcontext);
+    # o post-fs-data.sh do modulo aplica no proximo boot.
+    say "politica SELinux: sera aplicada no proximo boot pelo post-fs-data"
   fi
 
   if [ -n "$_pubkey" ]; then

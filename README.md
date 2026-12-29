@@ -15,6 +15,8 @@ credencial vem embutida.
 ## Requisitos
 
 - POCO X7 Pro (`rodin`), Android 17, **KernelSU Next** (root via `su`).
+- Gerenciador: **KernelSU Next** (testado) ou **BakaSU** — o `ksud` é achado em
+  `/data/adb/ksud` ou `/data/adb/ksu/bin/ksud`.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
@@ -76,6 +78,7 @@ aparelho no install. O instalador de PC cria `~/.ssh/rodin_arch` e a envia.
 | Termux fecha com 127 | `~/.termux/shell` sem bit **setgid** (login exige `-G`) e teste `-x /data/adb/arch-enter` falhando (700) | wrapper `chmod 2755`, chama `su -c /data/adb/arch-enter` direto |
 | Termux mostra boas-vindas | motd do Termux | `~/.hushlogin` |
 | `/tmp` enchendo a RAM | tmpfs do 1.3 | política v3: `/tmp` no disco, `/run` 256M, `/dev/shm` 256M |
+| Apps morrem com `selinux_android_setcontext ... failed` depois de instalar/repairar | bug do SUSFS antigo (KernelSU-Next #1735 / susfs4ksu MR 28): `ksud sepolicy apply` **em runtime** + colisão de bucket de types | o pacote **não reaplica sepolicy em runtime** (só no `post-fs-data` do boot); fix definitivo é kernel com SUSFS ≥ MR 28 |
 | WebUI em branco | webroot com contexto `adb_data_file` | `chcon -R u:object_r:system_file:s0 webroot` (auto-cura no boot) |
 
 ## Limites

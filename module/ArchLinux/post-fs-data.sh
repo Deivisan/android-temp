@@ -20,8 +20,10 @@ T0=$(awk '{printf "%d", $1 * 1000}' /proc/uptime 2>/dev/null)
     echo "  [ aviso ] $R/usr ausente (chroot nao instalado)"
   fi
 
-  if [ -x /data/adb/ksud ]; then
-    out=$(/data/adb/ksud sepolicy apply "$MODDIR/sepolicy.rule" 2>&1)
+  KSUD=/data/adb/ksud
+  [ -x "$KSUD" ] || KSUD=/data/adb/ksu/bin/ksud
+  if [ -x "$KSUD" ]; then
+    out=$("$KSUD" sepolicy apply "$MODDIR/sepolicy.rule" 2>&1)
     rc=$?
     if [ "$rc" -eq 0 ]; then
       echo "  [ ok    ] politica SELinux aplicada (permissive untrusted_app_27)"
