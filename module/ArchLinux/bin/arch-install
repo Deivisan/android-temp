@@ -187,11 +187,21 @@ cmd_install() {
 
   write_status extract 65 "extraindo em $R"
   mkdir -p "$R" || die "nao consegui criar $R"
-  case "$_tar" in
-    *.zst|*.zstd) tar -xZpf "$_tar" -C "$R" ;;
-    *.gz|*.tgz)   tar -xzpf "$_tar" -C "$R" ;;
-    *)            tar -xpf  "$_tar" -C "$R" ;;
-  esac || die "extracao falhou ($_tar)"
+  if [ -x "$R/usr/bin/tar" ] && command -v chroot >/dev/null 2>&1; then
+    # --force sobre rootfs existente: extrai DENTRO do chroot para symlinks absolutos
+    # (ex. /usr/share/licenses/x -> /usr/share/...) resolverem dentro de $R, nao no host.
+    case "$_tar" in
+      *.zst|*.zstd) zstd -dc "$_tar" | chroot "$R" /usr/bin/tar -xpf - -C / ;;
+      *.gz|*.tgz)   gzip -dc "$_tar" | chroot "$R" /usr/bin/tar -xpf - -C / ;;
+      *)            chroot "$R" /usr/bin/tar -xpf - -C / < "$_tar" ;;
+    esac || die "extracao falhou ($_tar)"
+  else
+    case "$_tar" in
+      *.zst|*.zstd) tar -xZpf "$_tar" -C "$R" ;;
+      *.gz|*.tgz)   tar -xzpf "$_tar" -C "$R" ;;
+      *)            tar -xpf  "$_tar" -C "$R" ;;
+    esac || die "extracao falhou ($_tar)"
+  fi
   if [ "$_src" != local ]; then rm -f "$_tar" 2>/dev/null; fi
   [ -d "$R/usr" ] || die "extracao nao produziu $R/usr"
 
@@ -262,6 +272,9 @@ cmd_termux() {
     return 1
   fi
   mkdir -p "$TERMUX/files/home/.termux" || return 1
+  # bootstrap existente pode ter ~/.termux/shell como symlink (chsh): remove antes de escrever
+  # para nao seguir o link e sobrescrever o binario alvo; wrapper vira arquivo regular.
+  rm -f "$TERMUX/files/home/.termux/shell"
   cat > "$TERMUX/files/home/.termux/shell" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/sh
 # Ponte Termux -> Arch (Kazuma): abre direto no chroot, tudo montado, sem banner do Termux
@@ -272,10 +285,14 @@ unset LD_PRELOAD
 # /data/adb e 700 root: o Termux nao consegue stat/testar arch-enter; chama su direto
 exec /system/bin/su -c /data/adb/arch-enter
 EOF
-  : > "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux
+  touch "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux (sem truncar se ja existe)
   _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
+  _gid=$(stat -c %g "$TERMUX" 2>/dev/null)
+  [ -n "$_gid" ] || _gid=$_uid
   if [ -n "$_uid" ]; then
-    chown -R "$_uid:$_uid" "$TERMUX/files" 2>/dev/null   # files inteiro: o Termux precisa escrever para extrair o bootstrap
+    # files inteiro (bootstrap novo criado como root precisa ser gravavel pelo app; bootstrap existente mantem dono)
+    chown -R "$_uid:$_gid" "$TERMUX/files" 2>/dev/null
+    chown "$_uid:$_gid" "$TERMUX/files/home/.termux" "$TERMUX/files/home/.termux/shell" "$TERMUX/files/home/.hushlogin" 2>/dev/null
   fi
   chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid por ultimo (chown limpa o bit): login do Termux exige -G
   chmod 644 "$TERMUX/files/home/.hushlogin" 2>/dev/null

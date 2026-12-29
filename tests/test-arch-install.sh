@@ -66,7 +66,7 @@ exit 0
 X
 cat > "$B/stat" <<'X'
 #!/bin/bash
-if [ "${1:-}" = -c ] && [ "${2:-}" = %u ]; then echo "${FAKE_TERMUX_UID:-10411}"; exit 0; fi
+if [ "${1:-}" = -c ] && { [ "${2:-}" = %u ] || [ "${2:-}" = %g ]; }; then echo "${FAKE_TERMUX_UID:-10411}"; exit 0; fi
 exec /usr/bin/stat "$@"
 X
 cat > "$B/chown" <<'X'
@@ -235,6 +235,16 @@ W="$AI_TERMUX_DIR/files/home/.termux/shell"
 grep -q 'arch-enter' "$W"
 [ -f "$AI_TERMUX_DIR/files/home/.hushlogin" ]
 grep -q 'chown -R 10411:10411 .*files' "$T/log/chown.log"
+# bootstrap existente: symlink do chsh nao pode ser seguido (nao sobrescreve alvo) nem apagado dado do usuario
+rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR/files/home/.termux" "$AI_TERMUX_DIR/files/usr/bin"
+echo IMPORTANTE > "$AI_TERMUX_DIR/files/home/userfile"
+echo ALVO > "$AI_TERMUX_DIR/files/usr/bin/zsh"
+ln -s /data/data/com.termux/files/usr/bin/zsh "$AI_TERMUX_DIR/files/home/.termux/shell"
+sh "$ENGINE" termux >/dev/null
+[ "$(cat "$AI_TERMUX_DIR/files/usr/bin/zsh")" = ALVO ]
+[ "$(cat "$AI_TERMUX_DIR/files/home/userfile")" = IMPORTANTE ]
+[ ! -L "$AI_TERMUX_DIR/files/home/.termux/shell" ] && [ -f "$AI_TERMUX_DIR/files/home/.termux/shell" ]
+[ "$(stat -c %a "$AI_TERMUX_DIR/files/home/.termux/shell")" = 2755 ]
 # idempotente
 sh "$ENGINE" termux >/dev/null
 # app ausente + --apk -> pm install e cria wrapper
