@@ -1,0 +1,90 @@
+#!/bin/bash
+# Teste offline do bin/adapt: fixes de arquivos, idempotencia e opencode (curl/tar falsos).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+T=$(mktemp -d "${TMPDIR:-/tmp}/test-adapt.XXXXXX")
+trap 'rm -rf -- "$T"' EXIT INT TERM
+R=$T/root
+mkdir -p "$R/etc/profile.d" "$R/etc/zsh" "$R/usr/share/zoneinfo/America" "$R/etc/ssh/sshd_config.d" "$R/usr/bin" "$R/home/deivi/.local/bin"
+echo 'NAME="Arch Linux ARM"' > "$R/etc/os-release"
+cat > "$R/etc/pacman.conf" <<'X'
+[options]
+CheckSpace
+DownloadUser = alpm
+#DisableSandboxFilesystem
+#DisableSandboxSyscalls
+X
+printf '127.0.0.1 localhost\n' > "$R/etc/hosts"
+ln -sf /run/systemd/resolve/resolv.conf "$R/etc/resolv.conf"
+touch "$R/usr/share/zoneinfo/America/Bahia"
+printf 'case $( /usr/bin/tty ) in\n' > "$R/etc/profile.d/gpm.sh"
+printf "emulate sh -c 'source /etc/profile'\n" > "$R/etc/zsh/zprofile"
+
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt files
+[ -f "$R/etc/resolv.conf" ] && [ ! -L "$R/etc/resolv.conf" ]
+grep -q '^nameserver 1.1.1.1$' "$R/etc/resolv.conf"
+grep -q '^nameserver 8.8.8.8$' "$R/etc/resolv.conf"
+grep -q '^DisableSandboxFilesystem$' "$R/etc/pacman.conf"
+grep -q '^#CheckSpace$' "$R/etc/pacman.conf"
+! grep -q '^CheckSpace$' "$R/etc/pacman.conf"
+grep -q localhost "$R/etc/hosts"
+[ "$(readlink "$R/etc/localtime")" = /usr/share/zoneinfo/America/Bahia ]
+grep -q '/usr/bin/tty 2>/dev/null' "$R/etc/profile.d/gpm.sh"
+grep -q "source /etc/profile' 2>/dev/null" "$R/etc/zsh/zprofile"
+
+# idempotencia
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt files
+[ "$(grep -c '^DisableSandboxFilesystem$' "$R/etc/pacman.conf")" = 1 ]
+[ "$(grep -c nameserver "$R/etc/resolv.conf")" = 2 ]
+
+# opencode: fake curl/tar
+mkdir -p "$T/bin"
+cat > "$T/bin/curl" <<'X'
+#!/bin/bash
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out=$2; shift 2;; *) shift;; esac
+done
+printf 'tarball' > "$out"
+printf 'curl %s\n' "$*" >> "${FAKE_CURL_LOG:-/dev/null}"
+X
+cat > "$T/bin/tar" <<'X'
+#!/bin/bash
+C=.; F=
+while [ $# -gt 0 ]; do
+  case "$1" in -C) C=$2; shift 2;; -f) F=$2; shift 2;; -* ) shift;; *) shift;; esac
+done
+mkdir -p "$C/opencode-rodin-v2.5.1-rodin.4-linux-arm64"
+printf '#!/bin/sh\necho fake\n' > "$C/opencode-rodin-v2.5.1-rodin.4-linux-arm64/OpenCode-Rodin"
+X
+chmod 755 "$T/bin/curl" "$T/bin/tar"
+export PATH="$T/bin:$PATH"
+export FAKE_CURL_LOG=$T/curl.log
+SHA=$(printf 'tarball' | sha256sum | awk '{print $1}')
+cat > "$T/config.env" <<X
+OPENCODE_URL=https://example.invalid/opencode-rodin-v2.5.1-rodin.4-linux-arm64.tar.gz
+OPENCODE_SHA256=$SHA
+X
+
+ARCH_ROOT=$R ADAPT_CONFIG=$T/config.env sh module/ArchLinux/bin/adapt opencode
+[ -x "$R/home/deivi/.local/bin/OpenCode-Rodin" ]
+[ -L "$R/home/deivi/.local/bin/opencode" ]
+[ "$(readlink "$R/home/deivi/.local/bin/opencode")" = OpenCode-Rodin ]
+# idempotente: nao baixa de novo
+before=$(wc -l < "$FAKE_CURL_LOG")
+ARCH_ROOT=$R ADAPT_CONFIG=$T/config.env sh module/ArchLinux/bin/adapt opencode
+after=$(wc -l < "$FAKE_CURL_LOG")
+[ "$before" = "$after" ]
+
+# sha errado -> falha
+rm -f "$R/home/deivi/.local/bin/OpenCode-Rodin"
+cat > "$T/config-bad.env" <<X
+OPENCODE_URL=https://example.invalid/opencode-rodin-v2.5.1-rodin.4-linux-arm64.tar.gz
+OPENCODE_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+X
+if ARCH_ROOT=$R ADAPT_CONFIG=$T/config-bad.env sh module/ArchLinux/bin/adapt opencode >/dev/null 2>&1; then
+  echo "FAIL: adapt aceitou sha errado" >&2; exit 1
+fi
+[ ! -e "$R/home/deivi/.local/bin/OpenCode-Rodin" ]
+
+echo "PASS: adapt files/opencode (fixes, idempotencia, sha)"
