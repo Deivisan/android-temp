@@ -197,6 +197,12 @@ cmd_install() {
   write_status adapt 80 "adapt (pacotes, ssh, usuario, OpenCode)"
   ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$CONFIG" sh "$MODDIR/bin/adapt" all || die "adapt falhou"
 
+  # symlink /data/adb/arch-enter sempre (usado pelo wrapper do Termux) — cobre o fluxo WebUI/ksud
+  if [ -x "$TARGET/bin/arch-enter" ]; then
+    mkdir -p "$ADB" 2>/dev/null
+    ln -sf "$TARGET/bin/arch-enter" "$ADB/arch-enter" 2>/dev/null
+  fi
+
   if [ -n "$_module_from" ]; then
     write_status module 88 "instalando modulo em $TARGET"
     [ -d "$_module_from" ] || die "modulo origem nao existe: $_module_from"
