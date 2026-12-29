@@ -113,6 +113,21 @@ cmd_status() {
   return 0
 }
 
+
+# Desmonta qualquer mount sob $R antes de extrair: os binds do chroot (mnt/data-android -> /data,
+# apex -> /apex, mnt/sdcard -> /storage/emulated/0, etc) apontam para o Android; extrair por cima
+# deles faria o tar gravar metadados em /data, /apex... do host (quebra perms do Android).
+unmount_chroot_mounts() {
+  _mi=${AI_MOUNTINFO:-/proc/self/mountinfo}
+  [ -f "$_mi" ] || return 0
+  _pts=$(awk -v r="$R/" 'index($5, r)==1 {print $5}' "$_mi" 2>/dev/null | awk '{n=gsub(/\//,"/"); print n, $0}' | sort -rn | sed 's/^[0-9]* //')
+  [ -n "$_pts" ] || return 0
+  printf '%s\n' "$_pts" | while IFS= read -r _mp; do
+    [ -n "$_mp" ] && [ "$_mp" != "$R" ] || continue
+    if umount -l "$_mp" 2>/dev/null; then say "desmontado antes de extrair: $_mp"; else warn "nao desmontei $_mp (seguindo)"; fi
+  done
+  return 0
+}
 cmd_install() {
   _src=auto; _local=""; _force=0; _module_from=""; _pubkey=""
   while [ $# -gt 0 ]; do
@@ -187,6 +202,7 @@ cmd_install() {
 
   write_status extract 65 "extraindo em $R"
   mkdir -p "$R" || die "nao consegui criar $R"
+  unmount_chroot_mounts
   if [ -x "$R/usr/bin/tar" ] && command -v chroot >/dev/null 2>&1; then
     # --force sobre rootfs existente: extrai DENTRO do chroot para symlinks absolutos
     # (ex. /usr/share/licenses/x -> /usr/share/...) resolverem dentro de $R, nao no host.
@@ -326,6 +342,8 @@ cmd_uninstall() {
     fi
   fi
   rm -f "$ADB/arch-enter" 2>/dev/null
+  # desliga o sshd do chroot antes de remover o modulo (senao fica escutando ate o reboot)
+  if [ -x "$MODDIR/bin/arch-sshd" ]; then sh "$MODDIR/bin/arch-sshd" stop >/dev/null 2>&1 || true; fi
   if [ -d "$TARGET" ]; then rm -rf "$TARGET" 2>/dev/null; fi
   if [ "$_purge" = 1 ]; then
     rm -rf "$R" 2>/dev/null

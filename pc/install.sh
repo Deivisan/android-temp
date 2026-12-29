@@ -163,6 +163,10 @@ else
   ARGS="install"
 fi
 ARGS="$ARGS --pubkey /data/local/tmp/rodin_arch.pub"
+# chroot ja existente: reextrai por cima com --force (preserva dados), em vez de recusar
+if [ "$("${ADB[@]}" shell 'su -c "test -d /data/arch/usr && echo sim || echo nao"' 2>/dev/null | tr -d '\r' | tail -1)" = sim ]; then
+  ARGS="$ARGS --force"
+fi
 if [ "$OFFICIAL" = 1 ]; then
   ARGS="$ARGS --source official"
 elif [ -n "$LOCAL_DEVICE" ]; then

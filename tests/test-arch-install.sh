@@ -69,6 +69,11 @@ cat > "$B/stat" <<'X'
 if [ "${1:-}" = -c ] && { [ "${2:-}" = %u ] || [ "${2:-}" = %g ]; }; then echo "${FAKE_TERMUX_UID:-10411}"; exit 0; fi
 exec /usr/bin/stat "$@"
 X
+cat > "$B/umount" <<'X'
+#!/bin/bash
+echo "umount $*" >> "$FAKE_LOG/umount.log"
+exit 0
+X
 cat > "$B/chown" <<'X'
 #!/bin/bash
 echo "chown $*" >> "$FAKE_LOG/chown.log"
@@ -177,6 +182,17 @@ after=$( [ -f "$T/log/curl.log" ] && wc -l < "$T/log/curl.log" || echo 0)
 mkdir -p "$AI_ROOT/home/deivi"; echo precioso > "$AI_ROOT/home/deivi/nota"
 sh "$ENGINE" install --source local "$FAKE_TAR" --force >/dev/null 2>&1
 [ -f "$AI_ROOT/home/deivi/nota" ]
+
+# (c2) --force com mounts do chroot ativos: desmonta antes de extrair (mais profundo primeiro)
+mkdir -p "$AI_ROOT/usr" "$T/mi"
+: > "$T/log/umount.log"
+printf '1 0 0:1 / %s rw - tmpfs tmpfs rw\n2 1 0:1 / %s/dev rw - tmpfs tmpfs rw\n3 2 0:1 / %s/mnt/data-android rw - f2fs /dev/x rw\n' "$AI_ROOT" "$AI_ROOT" "$AI_ROOT" > "$T/mountinfo"
+AI_MOUNTINFO="$T/mountinfo" sh "$ENGINE" install --source local "$FAKE_TAR" --force >/dev/null 2>&1
+grep -q "umount -l $AI_ROOT/mnt/data-android" "$T/log/umount.log"
+grep -q "umount -l $AI_ROOT/dev" "$T/log/umount.log"
+! grep -q "umount -l $AI_ROOT$\|umount -l $AI_ROOT " "$T/log/umount.log"
+first=$(head -1 "$T/log/umount.log")
+case "$first" in *mnt/data-android*) ;; *) echo "FAIL ordem umount: $first"; exit 1 ;; esac
 
 # (d) sha errado -> rc=1 e sem usr
 rm -rf "$AI_ROOT"
