@@ -231,6 +231,7 @@ rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR"
 sh "$ENGINE" termux >/dev/null
 W="$AI_TERMUX_DIR/files/home/.termux/shell"
 [ -f "$W" ] && [ -x "$W" ]
+[ "$(stat -c %a "$W")" = 2755 ]
 grep -q 'arch-enter' "$W"
 grep -q 'chown -R 10411:10411 .*files/home' "$T/log/chown.log"
 # idempotente
