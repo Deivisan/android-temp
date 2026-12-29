@@ -13,7 +13,7 @@ cp "$REPO/module/ArchLinux/bin/arch-enter" "$T/module/bin/arch-enter"
 cat >"$T/bin/mount" <<'EOF'
 #!/bin/bash
 set -eu
-[[ ${1:-} == --make-private ]] && exit 0
+[[ ${1:-} == --make-private || ${1:-} == --make-rprivate ]] && exit 0
 pt=${@: -1}
 printf 'mount %s\n' "$*" >>"$ARCH_TEST_MOUNT_LOG"
 [[ ${ARCH_TEST_MOUNT_MODE:-ok} == ok ]] || exit 0

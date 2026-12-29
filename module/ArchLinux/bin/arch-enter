@@ -108,7 +108,7 @@ write_mount_marker() {
 
 ensure_mounts() {
   snapshot_mounts
-  mount --make-private "$R" 2>/dev/null || true
+  mount --make-rprivate "$R" 2>/dev/null || true
   for d in dev dev/pts dev/binderfs proc sys tmp run dev/shm system apex linkerconfig \
            mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
     mkdir -p "$R/$d" 2>/dev/null

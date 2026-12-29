@@ -22,21 +22,11 @@ T0=$(awk '{printf "%d", $1 * 1000}' /proc/uptime 2>/dev/null)
     echo "  [ aviso ] $R/usr ausente (chroot nao instalado)"
   fi
 
-  KSUD=/data/adb/ksud
-  [ -x "$KSUD" ] || KSUD=/data/adb/ksu/bin/ksud
-  if [ -x "$KSUD" ]; then
-    out=$("$KSUD" sepolicy apply "$MODDIR/sepolicy.rule" 2>&1)
-    rc=$?
-    if [ "$rc" -eq 0 ]; then
-      echo "  [ ok    ] politica SELinux aplicada (permissive untrusted_app_27)"
-    else
-      echo "  [ FALHA ] ksud sepolicy apply rc=$rc"
-      printf '%s\n' "$out" | tail -3 | sed 's/^/            /'
-    fi
-  else
-    echo "  [ aviso ] ksud ausente; politica sera aplicada pelo gerenciador"
-  fi
-
+  # Politica SELinux: o proprio KernelSU/BakaSU carrega o sepolicy.rule do modulo no boot.
+  # NAO chamar 'ksud sepolicy apply' aqui: em kernels com SUSFS v2.4.0 antigo (KernelSU-Next
+  # #1735 / susfs4ksu MR 28) reaplicar a politica em runtime quebra selinux_android_setcontext
+  # (zygote aborta). Kernel com o fix nao precisa do apply extra; sepolicy.rule e o padrao.
+  echo "  [ ok    ] sepolicy.rule carregado pelo gerenciador no boot (sem apply manual)"
   # WebUI: o WebView do KernelSU le webroot via root; arquivos precisam de
   # dono 0:0, 755/644 e contexto system_file. O installer faz isso, mas se o
   # modulo for atualizado por fora (adb push) o contexto vira adb_data_file e

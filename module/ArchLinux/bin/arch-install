@@ -118,6 +118,8 @@ cmd_status() {
 # apex -> /apex, mnt/sdcard -> /storage/emulated/0, etc) apontam para o Android; extrair por cima
 # deles faria o tar gravar metadados em /data, /apex... do host (quebra perms do Android).
 unmount_chroot_mounts() {
+  # quebra propagacao shared antes de desmontar (senao umount do clone desmonta /dev/pts do host)
+  mount --make-rprivate "$R" 2>/dev/null || true
   _mi=${AI_MOUNTINFO:-/proc/self/mountinfo}
   [ -f "$_mi" ] || return 0
   _pts=$(awk -v r="$R/" 'index($5, r)==1 {print $5}' "$_mi" 2>/dev/null | awk '{n=gsub(/\//,"/"); print n, $0}' | sort -rn | sed 's/^[0-9]* //')
