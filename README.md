@@ -99,6 +99,20 @@ o `update.json` (commit no `main`).
 | Apps morrem com `selinux_android_setcontext ... failed` depois de instalar/repairar | bug do SUSFS antigo (KernelSU-Next #1735 / susfs4ksu MR 28): `ksud sepolicy apply` **em runtime** + colisão de bucket de types | o pacote **não reaplica sepolicy em runtime** (só no `post-fs-data` do boot); fix definitivo é kernel com SUSFS ≥ MR 28 |
 | WebUI em branco | webroot com contexto `adb_data_file` | `chcon -R u:object_r:system_file:s0 webroot` (auto-cura no boot) |
 
+## Notas de segurança (medidas 29/12/2026)
+
+- **/data do Android não é exposto no chroot.** O chroot vê `/system`, `/vendor`,
+  `/apex` e `/linkerconfig` por overlay (escritas vão para tmpfs da sessão) e usa
+  `ANDROID_DATA=/mnt/data-android` apontando para um diretório vazio; `cmd`/`pm`
+  continuam funcionando via binder. Só o storage compartilhado (`/mnt/sdcard`) é bind rw.
+- Antes de qualquer extração/reinstalação o motor desmonta todos os mounts sob
+  `/data/arch` (evita gravar metadados no host através dos binds).
+- Mantenha `selinux_hide` desligado no KernelSU (causa conhecida de crash de zygote e
+  panic com SUSFS antigo: KernelSU-Next #1735, KernelSU #4093, BakaSU #634; fix no
+  susfs4ksu MR 28). O `preflight.sh` verifica isso.
+- O pacote não usa hot-install do ksud (que reaplica `sepolicy.rule` em runtime);
+  a política do módulo é carregada só no boot.
+
 ## Limites
 
 - Alvo: `rodin` com Android 17 + KernelSU Next. Não são testados outros aparelhos.

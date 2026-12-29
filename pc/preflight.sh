@@ -61,6 +61,11 @@ for pkg in $PKGS; do
 done
 SEL=$(sh1 'getenforce')
 echo "  [ info ] SELinux global: $SEL"
+SH=$(proot 'ksud feature get selinux_hide 2>/dev/null | tr "\n" " "' || true)
+case "$SH" in
+  *disabled*|*"Value: 0"*) ok "selinux_hide desligado (evita crash de zygote/panic: KSU-Next #1735, KSU #4093, BakaSU #634)" ;;
+  *enabled*|*"Value: 1"*) warn "selinux_hide LIGADO: causa conhecida de crash de zygote/panic com SUSFS antigo (#1735/#4093/#634). Desligue antes: ksud feature set selinux_hide 0 && ksud feature save" ;;
+esac
 echo "  [ info ] se o kernel tiver SUSFS v2.4.0 antigo (sem MR 28), NUNCA rode 'ksud sepolicy apply' em runtime; o pacote nao faz isso (so post-fs-data no boot)."
 SUS=$(proot 'grep -m1 -i susfs /proc/version 2>/dev/null || true' || true)
 [ -n "$SUS" ] && echo "  [ info ] SUSFS em /proc/version: $SUS"

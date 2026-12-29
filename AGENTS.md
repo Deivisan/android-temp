@@ -133,6 +133,13 @@ adb -s $S shell 'su -c "/data/adb/arch-enter -c id"'
 - Ao abrir o Termux pela primeira vez depois disso, conceda o root no **popup** do
   KernelSU (**Permitir**); ele passa a abrir direto no `zsh` do chroot (`▲ KAZUMA › … ❯`).
 
+**Segurança de montagem do chroot:** o `/data` do Android **não é mais exposto** no
+chroot (era bind rw de `/mnt/data-android`; um `--force` extraindo por cima mudou perms
+do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de extrair).
+`/apex` e `/linkerconfig` agora vão por **overlay** (upper em tmpfs `/run/.overlays`),
+como `/system`/`/vendor`; só `/mnt/sdcard` permanece bind rw (storage compartilhado,
+intencional). `cmd`/`pm` funcionam no chroot sem o bind de `/data`.
+
 ## Critérios de aceite (`pc/verify.sh`)
 
 - `su -c id` → `uid=0`.
@@ -154,6 +161,7 @@ adb -s $S shell 'su -c "/data/adb/arch-enter -c id"'
 | Termux existente com `chsh`: zsh/binary do Termux virou lixo | `cat > ~/.termux/shell` seguiu o symlink | `rm -f ~/.termux/shell` antes de escrever (arquivo regular) |
 | `arch-install install --force` → `tar: … not under '/data/arch'` | reextrair por cima com symlinks absolutos do rootfs (ex. licenses do vim) | extração via `chroot $R /usr/bin/tar` (symlinks resolvem dentro do chroot) |
 | Apps morrem com `selinux_android_setcontext … Invalid argument` | SUSFS v2.4.0 + `ksud sepolicy apply` em runtime (KernelSU-Next #1735 / MR 28) | não aplicar sepolicy em runtime; só no `post-fs-data` do boot; fix definitivo: SUSFS ≥ MR 28 |
+| Crash de zygote / tela preta "Phone is starting" / panic com KernelSU | `selinux_hide` ligado + SUSFS antigo (KernelSU-Next #1735, KernelSU #4093, BakaSU #634; fix susfs4ksu MR 28 = `type_value` no SUS_TYPE_HLIST) | manter `selinux_hide` **0** (`ksud feature set selinux_hide 0 && ksud feature save`) e kernel com o fix; o preflight avisa. Este pacote nunca aplica sepolicy em runtime (não usa hot install do ksud) |
 | `su` retorna ENOENT para apps | app sem grant / `/data/adb/ksud` ausente | popup Permitir no gerenciador; garantir `ksud`; nunca `ksud profile set` JSON |
 | Gerenciador KernelSU "versão/UAPI incompatível" | APK do manager de outro commit do kernel | instalar APK do CI do **mesmo commit** do kernel (ex. `020e3080`) |
 | `ksud: not found` em BakaSU | caminho difere | `/data/adb/ksud` ou `/data/adb/ksu/bin/ksud` |

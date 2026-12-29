@@ -55,7 +55,7 @@ export ARCHCTL_MOUNTINFO="$T/mountinfo"
 sh "$T/module/bin/archctl" mounts >"$T/archctl.out"
 [[ -f "$T/root/run/.devsan-mounts-ok" ]]
 grep -q '^version=3$' "$T/root/run/.devsan-mounts-ok"
-for key in dev devpts proc sys run shm system apex linkerconfig sdcard data vendor selinuxfs vendor-ddk binderfs; do
+for key in dev devpts proc sys run shm system apex linkerconfig sdcard vendor selinuxfs vendor-ddk binderfs; do
   grep -q "^$key=1$" "$T/root/run/.devsan-mounts-ok"
 done
 ! grep -q '^tmp=' "$T/root/run/.devsan-mounts-ok"

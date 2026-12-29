@@ -81,7 +81,6 @@ mount_policy() {
   printf 'apex=%s\n' "$R/apex"
   printf 'linkerconfig=%s\n' "$R/linkerconfig"
   printf 'sdcard=%s\n' "$R/mnt/sdcard"
-  printf 'data=%s\n' "$R/mnt/data-android"
   for p in vendor odm product system_ext; do
     [ -d "$HOST/$p" ] && printf '%s=%s\n' "$p" "$R/$p"
   done
@@ -203,9 +202,9 @@ do_mounts() {
   try_mount "/sys"           "$R/sys"              rbind "$HOST/sys"
   try_mount "/dev/shm"       "$R/dev/shm"          tmpfs tmpfs size=256M,mode=1777,nosuid,nodev
   try_overlay "/system"        "$R/system"           "$HOST/system"
-  try_mount "/apex"          "$R/apex"             rbind "$HOST/apex"
+  try_overlay "/apex"        "$R/apex"             "$HOST/apex"
   [ -d "$HOST/dev/binderfs" ] && try_mount "/dev/binderfs" "$R/dev/binderfs" bind "$HOST/dev/binderfs"
-  try_mount "/linkerconfig"  "$R/linkerconfig"     rbind "$HOST/linkerconfig"
+  try_overlay "/linkerconfig" "$R/linkerconfig"     "$HOST/linkerconfig"
   for p in vendor odm product system_ext; do
     [ -d "$HOST/$p" ] && try_overlay "/$p" "$R/$p" "$HOST/$p"
   done
@@ -216,7 +215,9 @@ do_mounts() {
   storage=$HOST/storage/emulated/0
   [ -d "$storage" ] || storage=$HOST/sdcard
   try_mount "/mnt/sdcard"    "$R/mnt/sdcard"       bind "$storage"
-  try_mount "/mnt/data-android" "$R/mnt/data-android" bind "$HOST/data"
+  # Seguranca: /data do Android NAO e mais exposto no chroot (era bind rw; extrair por cima
+  # dele ja quebrou perms do host). ANDROID_DATA aponta p/ dir vazio; cmd/pm funcionam sem bind.
+  if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null && info "bind /data antigo desmontado"; snapshot_mounts; fi
 
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   if write_mount_marker; then
