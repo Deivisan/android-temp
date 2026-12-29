@@ -120,3 +120,12 @@
 - **Boot final validado 4x** (20:38 longkey, `adb reboot` 20:39, `svc power reboot` 20:40):
   `boot.log` 17/17 mounts, `archctl doctor` ok=30 falhas=0, sshd 2222, host
   `/dev/pts`+`selinuxfs` montados, `modules_update` aplicado, Termux->Arch ok.
+
+## Auditoria posterior — 20:45–20:47
+
+- Correção da conclusão anterior: nos dois reboots comandados o AEE indicou AP_WDT e o pstore permaneceu idêntico. Isso não determina a causa dos cortes espontâneos nem exclui panic sem registro. Não houve novo reboot induzido nesta auditoria.
+- Antes dos patches: 22 arquivos conferidos no módulo ativo; README.md e customize.sh ausentes no live, sem atualização pendente. ZIP público com module.prop na raiz (#3).
+- verify real após #4: OpenCode, zsh, doctor, shell e sshd OK. Saída 1: último estado do motor idle/desinstalado após uninstall sem purge, não há comprovação de nova instalação completa. Não reescrever o status para obter PASS.
+- #2: categorias MLS ausentes no login do Termux. Restauradas no rodin a partir do diretório do app; login e wrapper conferidos, modo 2755 no wrapper e Enforcing. Falta testar nova sessão no ColorOS.
+- #1: extensão gzip preservada no PC e no download; curl ausente ainda pendente. Ciclo oficial só simulado: URL HTTP sem hash fixo não foi executada. Não usar --force como prova de instalação limpa.
+- Suíte offline passou (PowerShell apenas estático). WebUI visual e reinícios espontâneos continuam em aberto.
