@@ -1,8 +1,8 @@
 id=ArchLinux
 name=Arch Linux (chroot)
-version=1.3.0
-versionCode=10300
+version=1.4.0
+versionCode=10400
 author=DeiviCel
-description=Chroot Arch Linux ARM em /data/arch (rodin / POCO X7 Pro). No boot monta /dev /dev/pts /proc /sys /system /apex /linkerconfig e o storage, corrige o "tty: ttyname error" (guarda no gpm.sh/zprofile), aplica SELinux permissivo apenas em untrusted_app_27 e mantem a WebUI carregavel (auto-cura de dono/permissoes/contexto). Painel ao vivo (memoria, CPU, bateria, pacotes, processos), controle do OpenBot e shell direto no chroot. Zero daemons residentes: 2 scripts no boot (~1 s).
+description=Chroot Arch Linux ARM em /data/arch (rodin / POCO X7 Pro) — modulo INSTALADOR: a WebUI baixa o rootfs pronto do release e instala, instala/atualiza o Termux (app, API, Styling), repara e monstra o painel de recursos. Inclui OpenCode Rodin (Rust LTS) no chroot. Monta /dev /dev/pts /proc /sys /system /apex e o storage, /tmp no disco, aplica SELinux permissivo apenas em untrusted_app_27, auto-cura a WebUI. Zero daemons residentes no boot (~1 s).
 webuiIcon=icon.png
 banner=banner.png
