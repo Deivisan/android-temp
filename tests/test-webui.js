@@ -29,7 +29,7 @@ catch (e) { console.error("FAIL: JS inline invalido:", e.message); process.exit(
 // service.sh: guarda de chroot ausente antes de repair e do arch-sshd
 const gi = svc.indexOf("/data/arch/usr");
 assert(gi >= 0, "service.sh sem guarda de /data/arch/usr");
-assert(gi < svc.indexOf("repair"), "guarda deve vir antes do archctl repair");
+assert(gi < svc.indexOf("repair --boot"), "guarda deve vir antes do archctl repair --boot");
 assert(gi < svc.indexOf("arch-sshd"), "guarda deve vir antes do arch-sshd");
 
 console.log("PASS: webui v1.4.0 (1 script inline, ids do instalador, JS valido) + service.sh guarda");
