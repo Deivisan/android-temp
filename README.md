@@ -64,6 +64,15 @@ sh /data/adb/modules/ArchLinux/bin/arch-install uninstall [--purge --yes]
 Porta **2222**, somente chave (`/root/.ssh/authorized_keys`), host keys geradas no
 aparelho no install. O instalador de PC cria `~/.ssh/rodin_arch` e a envia.
 
+## Atualizar o módulo pelo gerenciador (auto-update)
+
+O `module.prop` aponta `updateJson=https://raw.githubusercontent.com/Deivisan/android-temp/main/update.json`
+(gerado pelo `scripts/build-release.sh` com version/versionCode/zipUrl/sha256). KernelSU Next /
+BakaSU consultam esse JSON: quando a release tiver `versionCode` maior, aparece "Atualizar"
+no card do módulo. Para publicar uma versão nova: suba `version`/`versionCode` no
+`module.prop`, crie a release com o zip novo e rode `scripts/build-release.sh` para atualizar
+o `update.json` (commit no `main`).
+
 ## Atualizar / desinstalar
 
 - Atualizar sistema no chroot: `atualizar` (pacman -Syu + checagens) ou `pacman -Syu`.

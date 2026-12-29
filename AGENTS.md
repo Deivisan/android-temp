@@ -174,6 +174,16 @@ adb -s $S shell 'su -c "arch-enter -c "id; hostname; zsh --version" 2>&1"'
 Reinstalar limpo (apaga só o chroot): `su -c 'sh /data/adb/modules/ArchLinux/bin/arch-install uninstall --purge --yes'`
 e rode o `install.sh` de novo. Atualizar por cima sem apagar dados: `arch-install install --force`.
 
+## Auto-update do módulo (KernelSU Next/BakaSU)
+
+O `module.prop` tem `updateJson` apontando para
+`https://raw.githubusercontent.com/Deivisan/android-temp/main/update.json`
+(version/versionCode/zipUrl/changelog/sha256, gerado por `scripts/build-release.sh`).
+O gerenciador compara `versionCode` e oferece atualizar sozinho. Para subir versão:
+editar `module/ArchLinux/module.prop` (`version`/`versionCode`), criar release com o zip
+(`scripts/build-release.sh` + `gh release create`), atualizar `update.json` (o script gera)
+e dar push no `main`.
+
 ## Reboot / boot automático
 
 O módulo `ArchLinux` tem `post-fs-data.sh` (monta a política de mounts/sepolicy e sobe o

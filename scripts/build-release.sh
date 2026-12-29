@@ -54,5 +54,20 @@ ROOTFS=$(ls "$OUT"/rootfs-archlinuxarm-rodin-*.tar.gz 2>/dev/null | head -1 || t
 [ -n "$ROOTFS" ] || { echo "build-release: falta out/rootfs-archlinuxarm-rodin-*.tar.gz (rode build-rootfs.sh no aparelho e adb pull)" >&2; exit 1; }
 [ -f "$ROOTFS.sha256" ] || { echo "build-release: falta $ROOTFS.sha256" >&2; exit 1; }
 
+# 5) update.json (KernelSU Next/BakaSU: module.prop updateJson -> auto-update no gerenciador)
+MODV=$(sed -n 's/^version=//p' module/ArchLinux/module.prop | head -1)
+MODC=$(sed -n 's/^versionCode=//p' module/ArchLinux/module.prop | head -1)
+MODSHA=$(sha256sum "$OUT/ArchLinux-module-$VERSION.zip" | awk '{print $1}')
+cat > update.json <<EOF
+{
+  "version": "$MODV",
+  "versionCode": $MODC,
+  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/$VERSION/ArchLinux-module-$VERSION.zip",
+  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/$VERSION",
+  "sha256": "$MODSHA"
+}
+EOF
+echo "update.json: $MODV (code $MODC) sha256 $MODSHA"
+
 echo "OK:"
 ls -la "$OUT"
