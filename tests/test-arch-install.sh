@@ -86,7 +86,7 @@ TPL=$T/template
 mkdir -p "$TPL/etc/profile.d" "$TPL/etc/zsh" "$TPL/etc/ssh/sshd_config.d" \
          "$TPL/usr/bin" "$TPL/usr/share/zoneinfo/America" "$TPL/root/.local/bin" \
          "$TPL/root" "$TPL/var/tmp"
-for b in zsh sshd git sudo curl eza bat fd fzf zoxide rg; do touch "$TPL/usr/bin/$b"; chmod 755 "$TPL/usr/bin/$b"; done
+for b in zsh sshd git sudo curl eza bat fd fzf zoxide rg hostname; do touch "$TPL/usr/bin/$b"; chmod 755 "$TPL/usr/bin/$b"; done
 printf '[options]\nCheckSpace\n#DisableSandboxFilesystem\nDownloadUser = alpm\n' > "$TPL/etc/pacman.conf"
 ln -sf /run/systemd/resolve/resolv.conf "$TPL/etc/resolv.conf"
 printf '127.0.0.1 localhost\n' > "$TPL/etc/hosts"

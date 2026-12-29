@@ -151,12 +151,23 @@ do_files() {
 }
 
 do_packages() {
-  rc=0; need=0
-  for b in /usr/bin/zsh /usr/bin/sshd /usr/bin/git /usr/bin/sudo /usr/bin/curl /usr/bin/eza /usr/bin/bat /usr/bin/fd /usr/bin/fzf /usr/bin/zoxide /usr/bin/rg; do
-    [ -x "$R$b" ] || need=1
-  done
-  if [ "$need" = 0 ]; then
-    ok "pacotes base presentes (zsh openssh git sudo curl eza bat fd fzf zoxide rg)"
+  rc=0
+  _pkgs=""
+  [ -x "$R/usr/bin/zsh" ] || _pkgs="$_pkgs zsh"
+  [ -x "$R/usr/bin/sshd" ] || _pkgs="$_pkgs openssh"
+  [ -x "$R/usr/bin/git" ] || _pkgs="$_pkgs git"
+  [ -x "$R/usr/bin/sudo" ] || _pkgs="$_pkgs sudo"
+  [ -x "$R/usr/bin/curl" ] || _pkgs="$_pkgs curl"
+  [ -x "$R/usr/bin/eza" ] || _pkgs="$_pkgs eza"
+  [ -x "$R/usr/bin/bat" ] || _pkgs="$_pkgs bat"
+  [ -x "$R/usr/bin/fd" ] || _pkgs="$_pkgs fd"
+  [ -x "$R/usr/bin/fzf" ] || _pkgs="$_pkgs fzf"
+  [ -x "$R/usr/bin/zoxide" ] || _pkgs="$_pkgs zoxide"
+  [ -x "$R/usr/bin/rg" ] || _pkgs="$_pkgs ripgrep"
+  [ -x "$R/usr/bin/hostname" ] || _pkgs="$_pkgs inetutils"
+  _pkgs=$(printf '%s' "$_pkgs" | sed 's/^ *//')
+  if [ -z "$_pkgs" ]; then
+    ok "pacotes base presentes (zsh openssh git sudo curl eza bat fd fzf zoxide rg hostname)"
     return 0
   fi
   mount_min
@@ -164,15 +175,13 @@ do_packages() {
     if run_chroot 'pacman-key --init && pacman-key --populate archlinuxarm'; then
       ok "pacman-key init/populate"
     else
-      fail "pacman-key init/populate"; rc=1
+      fail "pacman-key init/populate"; return 1
     fi
   fi
-  if [ "$rc" = 0 ]; then
-    if run_chroot 'pacman -Syu --noconfirm && pacman -S --noconfirm --needed zsh openssh git sudo curl eza bat fd fzf zoxide ripgrep'; then
-      ok "pacotes base instalados (zsh openssh git sudo curl eza bat fd fzf zoxide rg)"
-    else
-      fail "pacman -Syu/-S falhou"; rc=1
-    fi
+  if run_chroot "pacman -Sy --noconfirm && pacman -S --noconfirm --needed $_pkgs"; then
+    ok "pacotes instalados: $_pkgs"
+  else
+    fail "pacman -Sy/-S falhou (pacotes: $_pkgs)"; rc=1
   fi
   return $rc
 }
@@ -192,6 +201,19 @@ do_user() {
     fi
   else
     fail "shadow ausente ($S)"; rc=1
+  fi
+  # shell do root: zsh (ssh/login caem no perfil Kazuma)
+  PW=$R/etc/passwd
+  if [ -f "$PW" ] && awk -F: '$1=="root" && $7=="/usr/bin/zsh" {f=1} END{exit(f?0:1)}' "$PW"; then
+    ok "shell do root: zsh"
+  elif [ -f "$PW" ]; then
+    if awk -F: -v OFS=: '$1=="root"{$7="/usr/bin/zsh"} {print}' "$PW" > "$PW.adapt.tmp" 2>/dev/null && mv "$PW.adapt.tmp" "$PW" 2>/dev/null; then
+      ok "shell do root: /usr/bin/zsh"
+    else
+      fail "nao consegui trocar o shell do root em $PW"; rc=1
+    fi
+  else
+    fail "passwd ausente ($PW)"; rc=1
   fi
   # ~/Projetos (vazia; repos clonados depois do gh auth login)
   if [ -d "$R/root/Projetos" ]; then

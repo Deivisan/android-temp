@@ -68,7 +68,7 @@ grep -q 'install -r .*termux-0.119.0-beta.3-arm64.apk' "$LOG"
 grep -q 'install -r .*termux-api-0.54.1.apk' "$LOG"
 grep -q 'install -r .*termux-styling-0.32.1.apk' "$LOG"
 grep -q 'arch-install termux' "$LOG"
-echo "$out" | grep -q 'ssh -p 2222 -i .*deivi@192.168.25.4'
+echo "$out" | grep -q 'ssh -p 2222 -i .*root@192.168.25.4'
 
 # (b) aparelho unauthorized -> exit 1, nada empurrado
 : > "$LOG"

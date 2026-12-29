@@ -251,7 +251,7 @@ cmd_termux() {
     fi
   fi
   if [ ! -d "$TERMUX" ]; then
-    printf 'arch-install: Termux nao instalado em %s (instale o app Termux e rode de novo)\n' "$TERMUX" >&2
+    printf 'arch-install: Termux sem dados em %s — abra o Termux uma vez (ele extrai o bootstrap) e rode de novo\n' "$TERMUX" >&2
     return 1
   fi
   mkdir -p "$TERMUX/files/home/.termux" || return 1

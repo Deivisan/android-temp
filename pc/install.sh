@@ -121,7 +121,7 @@ IP=$("${ADB[@]}" shell 'ip -4 route get 1.1.1.1' 2>/dev/null | awk '{for(i=1;i<=
 echo
 echo "Pronto."
 if [ -n "$IP" ]; then
-  echo "SSH: ssh -p 2222 -i $KEY deivi@$IP"
+  echo "SSH: ssh -p 2222 -i $KEY root@$IP"
 else
-  echo "SSH: ssh -p 2222 -i $KEY deivi@<ip-do-aparelho>"
+  echo "SSH: ssh -p 2222 -i $KEY root@<ip-do-aparelho>"
 fi

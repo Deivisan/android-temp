@@ -37,7 +37,7 @@ credencial vem embutida.
    (offline), `--no-termux`, `--no-module`, `--serial SERIAL`.
 4. O instalador instala/atualiza Termux+API+Styling, empurra o módulo, cria
    `~/.ssh/rodin_arch` (ed25519), instala a chave no aparelho, roda o motor e imprime
-   `ssh -p 2222 -i ~/.ssh/rodin_arch deivi@…` → na verdade `root@IP`.
+   `ssh -p 2222 -i ~/.ssh/rodin_arch root@IP`.
 
 ## Manual (no aparelho, como root)
 

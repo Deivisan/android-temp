@@ -8,6 +8,7 @@ R=$T/root
 mkdir -p "$R/etc/profile.d" "$R/etc/zsh" "$R/usr/share/zoneinfo/America" "$R/etc/ssh/sshd_config.d" "$R/usr/bin" "$R/root/.local/bin"
 echo 'NAME="Arch Linux ARM"' > "$R/etc/os-release"
 printf 'root:\$6\$hash:19000:0:99999:7:::\n' > "$R/etc/shadow"
+printf 'root:x:0:0::/root:/bin/bash\n' > "$R/etc/passwd"
 cat > "$R/etc/pacman.conf" <<'X'
 [options]
 CheckSpace
@@ -47,6 +48,7 @@ ARCH_ROOT=$R sh module/ArchLinux/bin/adapt user
 awk -F: '$1=="root" && $2=="" {f=1} END{exit(f?0:1)}' "$R/etc/shadow"
 [ -d "$R/root/Projetos" ]
 grep -q 'defaultBranch = main' "$R/root/.gitconfig"
+awk -F: '$1=="root" && $7=="/usr/bin/zsh" {f=1} END{exit(f?0:1)}' "$R/etc/passwd"
 
 # profile: zsh Kazuma + prompt + opencode.jsonc
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile

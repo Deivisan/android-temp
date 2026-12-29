@@ -131,7 +131,7 @@ if ($ipr.Text -match "src\s+(\d+\.\d+\.\d+\.\d+)") { $ip = $Matches[1] }
 Write-Host ""
 Write-Host "Pronto."
 if ($ip) {
-  Write-Host "SSH: ssh -p 2222 -i `"$Key`" deivi@$ip"
+  Write-Host "SSH: ssh -p 2222 -i `"$Key`" root@$ip"
 } else {
-  Write-Host "SSH: ssh -p 2222 -i `"$Key`" deivi@<ip-do-aparelho>"
+  Write-Host "SSH: ssh -p 2222 -i `"$Key`" root@<ip-do-aparelho>"
 }
