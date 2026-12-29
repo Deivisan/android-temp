@@ -1,0 +1,79 @@
+#!/system/bin/sh
+# arch-sshd — controla o sshd DENTRO do chroot Arch do rodin
+#
+# Uso:
+#   arch-sshd start|stop|restart|status
+#
+# Escuta em 0.0.0.0:2222 (root e deivi, SOMENTE chave ed25519).
+# Garante os montes do chroot antes de subir (via arch-enter --mounts),
+# por isso funciona no boot sem depender de sessao interativa.
+
+R=/data/arch
+ENTER=/data/adb/modules/ArchLinux/bin/arch-enter
+PIDF=$R/run/sshd.pid
+CONF=$R/etc/ssh/sshd_config
+
+running() {
+  pid=$(cat "$PIDF" 2>/dev/null)
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+start() {
+  if running; then
+    echo "arch-sshd: ja rodando (pid $(cat "$PIDF"))"
+    return 0
+  fi
+  [ -x "$R/usr/bin/sshd" ] || { echo "arch-sshd: sshd ausente em $R"; return 1; }
+  [ -x "$ENTER" ] && sh "$ENTER" --mounts
+  mkdir -p "$R/run/sshd" 2>/dev/null
+  chmod 700 "$R/run/sshd" 2>/dev/null
+  chroot "$R" /usr/bin/sshd -f /etc/ssh/sshd_config
+  # sshd daemoniza; o pidfile aparece em ate 1s
+  i=0
+  while [ $i -lt 10 ]; do
+    running && break
+    i=$((i+1)); sleep 0.2
+  done
+  if running; then
+    echo "arch-sshd: iniciado (pid $(cat "$PIDF")) em 0.0.0.0:2222"
+  else
+    echo "arch-sshd: FALHOU ao subir"
+    chroot "$R" /usr/bin/sshd -t -f /etc/ssh/sshd_config 2>&1
+    return 1
+  fi
+}
+
+stop() {
+  if running; then
+    kill "$(cat "$PIDF")" 2>/dev/null
+    sleep 0.5
+    running && kill -9 "$(cat "$PIDF")" 2>/dev/null
+    echo "arch-sshd: parado"
+  else
+    echo "arch-sshd: nao estava rodando"
+  fi
+  rm -f "$PIDF"
+}
+
+status() {
+  if running; then
+    echo "arch-sshd: RODANDO (pid $(cat "$PIDF"))"
+    # 2222 = 08AE em hex no /proc/net/tcp
+    if grep -qi ':08AE ' /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
+      echo "porta 2222: ESCUTANDO"
+    else
+      echo "porta 2222: nao encontrada em /proc/net/tcp"
+    fi
+  else
+    echo "arch-sshd: PARADO"
+    return 3
+  fi
+}
+
+case "$1" in
+  start)   start ;;
+  stop)    stop ;;
+  restart) stop; start ;;
+  status)  status ;;
+  *)       echo "uso: arch-sshd start|stop|restart|status"; exit 2 ;;
+esac

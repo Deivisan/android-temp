@@ -1,0 +1,576 @@
+#!/system/bin/sh
+# archctl — controle do chroot Arch Linux ARM (rodin / POCO X7 Pro)
+#
+#   archctl status [--json]   estado do chroot (alimenta a WebUI)
+#   archctl doctor            diagnostico completo (nao altera nada)
+#   archctl repair [--quiet]  politica + montes + tty + arquivos
+#   archctl mounts            so remonta
+#   archctl policy            so reaplica a politica SELinux
+#   archctl ttyfix            guarda do gpm.sh/zprofile
+#   archctl files             DNS/hosts/TZ/perms
+#   archctl sessions          processos rodando dentro do chroot
+#   archctl test              teste funcional de entrada
+#   archctl logs [N]          ultimas N linhas dos logs
+#   archctl enter             entra no chroot (CLI)
+#
+# Verbose: cada etapa mostra [ok]/[monta]/[aviso]/[FALHA], tempo em ms e um
+# resumo final. Nenhum daemon: roda e sai.
+
+MOD=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
+[ -n "$MOD" ] || MOD=/data/adb/modules/ArchLinux
+R=${ARCHCTL_ROOT:-/data/arch}
+HOST=${ARCHCTL_HOST_ROOT:-/}
+HOST=${HOST%/}
+MOUNTINFO=${ARCHCTL_MOUNTINFO:-/proc/self/mountinfo}
+LOG=$MOD/log
+KSUD=${ARCHCTL_KSUD:-/data/adb/ksud}
+MARKER=$R/run/.devsan-mounts-ok
+umask 077
+TMPF=$(mktemp "${TMPDIR:-/data/local/tmp}/.archctl.XXXXXX" 2>/dev/null) || {
+  echo "archctl: nao conseguiu criar arquivo temporario" >&2
+  exit 1
+}
+MARKTMP=""
+cleanup() {
+  [ -z "$MARKTMP" ] || rm -f -- "$MARKTMP"
+  rm -f -- "$TMPF"
+}
+trap cleanup EXIT INT TERM
+mkdir -p "$LOG" 2>/dev/null
+
+OKS=0; MNTS=0; WARNS=0; FAILS=0
+
+now_ms() { awk '{printf "%d", $1 * 1000}' /proc/uptime 2>/dev/null || echo 0; }
+stamp()  { date +%H:%M:%S; }
+line()   { printf '%s  %s\n' "$(stamp)" "$*"; }
+ok()     { OKS=$((OKS + 1));  printf '  [ ok    ] %s\n' "$*"; }
+mounted_ok() { OKS=$((OKS + 1)); MNTS=$((MNTS + 1)); printf '  [ monta ] %s\n' "$*"; }
+skip()   { printf '  [ --    ] %s\n' "$*"; }
+info()   { printf '  [ info  ] %s\n' "$*"; }
+warn()   { WARNS=$((WARNS + 1)); printf '  [ aviso ] %s\n' "$*"; }
+fail()   { FAILS=$((FAILS + 1)); printf '  [ FALHA ] %s\n' "$*"; }
+
+SEC_T0=0
+sec_begin() { SEC_T0=$(now_ms); printf '\n== %s ==\n' "$1"; }
+sec_end()   { printf '   %s ms\n' "$(( $(now_ms) - SEC_T0 ))"; }
+
+is_mounted() {
+  if [ -n "$MOUNTS_SNAP" ]; then
+    printf '%s\n' "$MOUNTS_SNAP" | grep -Fxq -- "$1"
+  else
+    mountpoint -q "$1" 2>/dev/null
+  fi
+}
+snapshot_mounts() { MOUNTS_SNAP=$(awk '{print $5}' "$MOUNTINFO" 2>/dev/null); }
+MOUNTS_SNAP=""
+snapshot_mounts
+b2j() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
+
+# Política canônica: chave=caminho na vista atual. As chaves são estáveis entre
+# a vista do host (/data/arch/...) e a vista de dentro do chroot (/...).
+mount_policy() {
+  printf 'dev=%s\n' "$R/dev"
+  printf 'devpts=%s\n' "$R/dev/pts"
+  printf 'proc=%s\n' "$R/proc"
+  printf 'sys=%s\n' "$R/sys"
+  printf 'tmp=%s\n' "$R/tmp"
+  printf 'run=%s\n' "$R/run"
+  printf 'shm=%s\n' "$R/dev/shm"
+  printf 'system=%s\n' "$R/system"
+  printf 'apex=%s\n' "$R/apex"
+  printf 'linkerconfig=%s\n' "$R/linkerconfig"
+  printf 'sdcard=%s\n' "$R/mnt/sdcard"
+  printf 'data=%s\n' "$R/mnt/data-android"
+  for p in vendor odm product system_ext; do
+    [ -d "$HOST/$p" ] && printf '%s=%s\n' "$p" "$R/$p"
+  done
+  [ -d "$HOST/vendor" ] && printf 'vendor-ddk=%s\n' "$R/mnt/vendor-ddk"
+  [ -d "$HOST/sys/fs/selinux" ] && printf 'selinuxfs=%s\n' "$R/sys/fs/selinux"
+  return 0
+}
+
+write_mount_marker() {
+  local boot tmp
+  [ -d "$R/run" ] || return 1
+  boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || boot=unknown
+  tmp=$(mktemp "$R/run/.devsan-mounts-ok.XXXXXX" 2>/dev/null) || return 1
+  MARKTMP=$tmp
+  {
+    printf 'version=2\nboot_id=%s\n' "$boot"
+    mount_policy | while IFS='=' read -r key pt; do
+      if is_mounted "$pt"; then printf '%s=1\n' "$key"; else printf '%s=0\n' "$key"; fi
+    done
+  } > "$tmp" || { rm -f -- "$tmp"; MARKTMP=""; return 1; }
+  if grep -q '=0$' "$tmp"; then
+    rm -f -- "$tmp"
+    MARKTMP=""
+    return 1
+  fi
+  chmod 644 "$tmp" && mv -f "$tmp" "$MARKER" || {
+    rm -f -- "$tmp"
+    MARKTMP=""
+    return 1
+  }
+  MARKTMP=""
+}
+
+mount_reason() {
+  [ -s "$TMPF" ] || { printf 'sem mensagem do mount'; return; }
+  tr '\n' ' ' < "$TMPF" 2>/dev/null | sed 's/  */ /g' | cut -c1-140
+}
+
+# ------------------------------------------------------------------ acoes
+try_mount() { # rotulo ponto tipo origem [opcoes]
+  lbl=$1; pt=$2; kind=$3; src=$4; opts=${5:-}
+  if is_mounted "$pt"; then
+    skip "$lbl ja montado ($pt)"
+    MNTS=$((MNTS + 1)); OKS=$((OKS + 1))
+    return 0
+  fi
+  mkdir -p "$pt" 2>/dev/null
+  : > "$TMPF"
+  case "$kind" in
+    rbind) mount --rbind "$src" "$pt" 2>"$TMPF" ;;
+    bind)  mount --bind  "$src" "$pt" 2>"$TMPF" ;;
+    proc)  mount -t proc proc "$pt"   2>"$TMPF" ;;
+    tmpfs) mount -t tmpfs -o "$opts" tmpfs "$pt" 2>"$TMPF" ;;
+    selinuxfs) mount -t selinuxfs selinuxfs "$pt" 2>"$TMPF" ;;
+  esac
+  rc=$?
+  # Nunca confiar só no rc: um mount pode retornar 0 sem criar o mountpoint.
+  snapshot_mounts
+  if is_mounted "$pt"; then
+    mounted_ok "$lbl montado ($kind $src)"
+    return 0
+  fi
+  fail "$lbl falhou (rc=$rc): $(mount_reason)"
+  return 1
+}
+
+top_fstype() { awk -v p="$1" '$5==p{f=$(NF-2)} END{print f}' "$MOUNTINFO" 2>/dev/null; }
+
+# Particoes read-only (erofs/dm-verity) ganham vista gravavel via overlayfs:
+# lower e a particao real, upper em $R/run/.overlays (tmpfs: vista gravavel da
+# sessao; o f2fs do /data e casefold e o kernel recusa upper nele). Empilha por
+# cima do mount atual — a particao real nunca e tocada. Se falhar, bind puro.
+try_overlay() { # rotulo ponto origem
+  lbl=$1; pt=$2; src=$3
+  name=$(basename "$pt")
+  upper="$R/run/.overlays/$name-upper"; work="$R/run/.overlays/$name-work"
+  if is_mounted "$pt" && [ "$(top_fstype "$pt")" = overlay ]; then
+    skip "$lbl ja em overlay ($pt)"
+    MNTS=$((MNTS + 1)); OKS=$((OKS + 1))
+    return 0
+  fi
+  mkdir -p "$pt" "$upper" "$work" 2>/dev/null
+  : > "$TMPF"
+  mount -t overlay -o "lowerdir=$src,upperdir=$upper,workdir=$work" overlay "$pt" 2>"$TMPF"
+  rc=$?
+  snapshot_mounts
+  if is_mounted "$pt" && [ "$(top_fstype "$pt")" = overlay ]; then
+    mounted_ok "$lbl em overlay ($src -> $pt)"
+    return 0
+  fi
+  try_mount "$lbl" "$pt" rbind "$src"
+}
+
+do_mounts() {
+  sec_begin "montagens"
+  mount_fails0=$FAILS
+  if [ ! -d "$R/usr" ]; then
+    fail "chroot ausente ($R/usr)"
+    sec_end
+    return 1
+  fi
+  mount --make-private "$R" 2>/dev/null || true
+  for d in dev dev/pts proc sys tmp run dev/shm system apex linkerconfig \
+           mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
+    mkdir -p "$R/$d" 2>/dev/null
+  done
+
+  # /run e /tmp são tmpfs antes de qualquer daemon ou marker de runtime.
+  try_mount "/tmp"           "$R/tmp"              tmpfs tmpfs mode=1777,nosuid,nodev
+  try_mount "/run"           "$R/run"              tmpfs tmpfs mode=755,nosuid,nodev
+  try_mount "/dev"           "$R/dev"              rbind "$HOST/dev"
+  try_mount "/dev/pts"       "$R/dev/pts"          rbind "$HOST/dev/pts"
+  try_mount "/proc"          "$R/proc"             proc  -
+  try_mount "/sys"           "$R/sys"              rbind "$HOST/sys"
+  try_mount "/dev/shm"       "$R/dev/shm"          tmpfs tmpfs size=256M,mode=1777,nosuid,nodev
+  try_overlay "/system"        "$R/system"           "$HOST/system"
+  try_mount "/apex"          "$R/apex"             rbind "$HOST/apex"
+  try_mount "/linkerconfig"  "$R/linkerconfig"     rbind "$HOST/linkerconfig"
+  for p in vendor odm product system_ext; do
+    [ -d "$HOST/$p" ] && try_overlay "/$p" "$R/$p" "$HOST/$p"
+  done
+  [ -d "$HOST/vendor" ] && try_overlay "/mnt/vendor-ddk" "$R/mnt/vendor-ddk" "$HOST/vendor"
+  if [ -d "$HOST/sys/fs/selinux" ]; then
+    try_mount "/sys/fs/selinux" "$R/sys/fs/selinux" selinuxfs -
+  fi
+  storage=$HOST/storage/emulated/0
+  [ -d "$storage" ] || storage=$HOST/sdcard
+  try_mount "/mnt/sdcard"    "$R/mnt/sdcard"       bind "$storage"
+  try_mount "/mnt/data-android" "$R/mnt/data-android" bind "$HOST/data"
+
+  chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
+  if write_mount_marker; then
+    ok "marker validado ($MARKER)"
+  else
+    fail "marker de mounts nao foi gravado (ha montagem ausente)"
+  fi
+  sec_end
+  [ "$FAILS" -eq "$mount_fails0" ]
+}
+
+do_policy() {
+  sec_begin "politica SELinux"
+  if [ ! -x "$KSUD" ]; then
+    fail "ksud ausente em $KSUD"
+    sec_end
+    return 1
+  fi
+  rules=$(grep -Ec '^(allow|permissive|type|attribut)' "$MOD/sepolicy.rule" 2>/dev/null)
+  [ -n "$rules" ] || rules=0
+  : > "$TMPF"
+  "$KSUD" sepolicy apply "$MOD/sepolicy.rule" >"$TMPF" 2>&1
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    ok "$rules regras aplicadas (permissive untrusted_app_27)"
+  else
+    fail "ksud sepolicy apply falhou (rc=$rc)"
+    tail -4 "$TMPF" 2>/dev/null | sed 's/^/            /'
+  fi
+  sec_end
+  [ "$rc" -eq 0 ]
+}
+
+do_ttyfix() {
+  sec_begin "tty (origem do ttyname error)"
+  # /etc/profile.d/gpm.sh chama /usr/bin/tty sem redirecionar stderr; em pty
+  # sem no na instancia de devpts do chroot isso imprime o erro. Guarda.
+  G=$R/etc/profile.d/gpm.sh
+  if [ -f "$G" ]; then
+    if grep -q '/usr/bin/tty 2>/dev/null' "$G"; then
+      ok "gpm.sh ja silenciado"
+    else
+      if sed -i 's|/usr/bin/tty )|/usr/bin/tty 2>/dev/null )|' "$G" 2>/dev/null; then
+        ok "gpm.sh silenciado (2>/dev/null)"
+      else
+        warn "nao consegui escrever em gpm.sh (montagem read-only?)"
+      fi
+    fi
+  else
+    skip "gpm.sh ausente"
+  fi
+  Z=$R/etc/zsh/zprofile
+  if [ -f "$Z" ]; then
+    if grep -q "source /etc/profile' 2>/dev/null" "$Z"; then
+      ok "zprofile ja silenciado"
+    else
+      if sed -i "s|^emulate sh -c 'source /etc/profile'.*|emulate sh -c 'source /etc/profile' 2>/dev/null|" "$Z" 2>/dev/null; then
+        ok "zprofile silenciado"
+      else
+        warn "nao consegui escrever em zprofile"
+      fi
+    fi
+  else
+    skip "zprofile ausente"
+  fi
+  [ -e "$R/dev/ptmx" ] || ln -sf /dev/pts/ptmx "$R/dev/ptmx" 2>/dev/null
+  n=$(ls "$R/dev/pts" 2>/dev/null | grep -Ec '^[0-9]+$')
+  info "nos de pty no chroot: ${n:-0}"
+  sec_end
+}
+
+do_files() {
+  sec_begin "arquivos base"
+  if [ -s "$R/etc/resolv.conf" ]; then
+    ok "resolv.conf ($(grep -c nameserver "$R/etc/resolv.conf" 2>/dev/null) nameservers)"
+  else
+    printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$R/etc/resolv.conf" 2>/dev/null &&
+      ok "resolv.conf criado" || warn "resolv.conf nao pode ser criado"
+  fi
+  if grep -q ' localhost' "$R/etc/hosts" 2>/dev/null; then
+    ok "hosts com localhost"
+  else
+    printf '127.0.0.1 localhost\n::1 localhost\n' > "$R/etc/hosts" 2>/dev/null &&
+      ok "hosts corrigido" || warn "hosts nao pode ser corrigido"
+  fi
+  if [ -e "$R/etc/localtime" ]; then
+    ok "timezone $(readlink "$R/etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||')"
+  elif [ -f "$R/usr/share/zoneinfo/America/Bahia" ]; then
+    ln -sf /usr/share/zoneinfo/America/Bahia "$R/etc/localtime" 2>/dev/null &&
+      ok "timezone America/Bahia" || warn "timezone nao aplicado"
+  else
+    skip "zoneinfo ausente"
+  fi
+  chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
+  sec_end
+}
+
+heal_webroot() {
+  sec_begin "webui (permissoes/contexto)"
+  W=$MOD/webroot
+  if [ -d "$W" ]; then
+    chown -R 0:0 "$W" 2>/dev/null
+    find "$W" -type d -exec chmod 755 {} + 2>/dev/null
+    find "$W" -type f -exec chmod 644 {} + 2>/dev/null
+    chcon -R u:object_r:system_file:s0 "$W" 2>/dev/null
+    ctx=$(ls -Zd "$W" 2>/dev/null | awk '{print $1}')
+    case "$ctx" in
+      *system_file*) ok "webroot u:object_r:system_file:s0" ;;
+      *) warn "webroot com contexto inesperado: ${ctx:-?}" ;;
+    esac
+  else
+    warn "webroot ausente (sem interface)"
+  fi
+  chown 0:0 "$MOD" 2>/dev/null
+  chmod 755 "$MOD" "$MOD/bin" 2>/dev/null
+  sec_end
+}
+
+do_repair() {
+  T0=$(now_ms)
+  line "repair iniciado (modulo $MOD)"
+  do_mounts
+  do_policy
+  do_ttyfix
+  do_files
+  heal_webroot
+  sec_begin "resultado"
+  do_status
+  sec_end
+  summary
+}
+
+# ---------------------------------------------------------------- status
+session_pids() {
+  # Um unico `ls` resolve todos os links de /proc/<pid>/root. Fazer readlink
+  # por PID custa ~35 ms cada (fork+exec do toybox) e com ~1100 processos
+  # isso virava 40 s.
+  ls -ld /proc/[0-9]*/root 2>/dev/null \
+    | grep " -> $R" \
+    | sed -n "s|.*/proc/\([0-9]*\)/root.*|\1|p"
+}
+
+pty_count() { ls "$R/dev/pts" 2>/dev/null | grep -Ec '^[0-9]+$'; }
+
+module_version() { sed -n 's/^version=//p' "$MOD/module.prop" 2>/dev/null | head -1; }
+distro_name() {
+  d=$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' "$R/etc/os-release" 2>/dev/null | head -1)
+  [ -n "$d" ] || d="Arch Linux ARM"
+  printf '%s' "$d"
+}
+
+do_status() {
+  if [ -d "$R/usr" ]; then
+    echo "chroot    : $R (ok)"
+  else
+    echo "chroot    : $R (AUSENTE)"
+  fi
+  echo "distro    : $(distro_name)"
+  echo "modulo    : v$(module_version) $([ -f "$MOD/disable" ] && echo '(desabilitado)' || echo '(habilitado)')"
+  echo "selinux   : $(getenforce 2>/dev/null) — permissive por dominio (untrusted_app_27)"
+  echo "montagens :"
+  mount_policy > "$TMPF"
+  while IFS='=' read -r k pt; do
+    if is_mounted "$pt"; then printf '  [ ok    ] %-14s %s\n' "$k" "$pt"
+    else printf '  [ FALTA ] %-14s %s\n' "$k" "$pt"; fi
+  done < "$TMPF"
+  n_tot=$(mount_policy | wc -l | tr -d ' ')
+  n_ok=$(mount_policy | while IFS='=' read -r k pt; do is_mounted "$pt" && echo x; done | wc -l | tr -d ' ')
+  echo "resumo    : $n_ok/$n_tot montados · $(session_pids | wc -l | tr -d ' ') sessoes no chroot"
+  echo "pty       : $(pty_count) no(s) em $R/dev/pts (os ptys do Termux ficam na instancia dele)"
+  pids=$(session_pids)
+  if [ -n "$pids" ]; then
+    echo "sessoes   :"
+    for pid in $pids; do
+      cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-64)
+      echo "  pid=$pid $cmd"
+    done
+  fi
+}
+
+do_status_json() {
+  chroot=0; [ -d "$R/usr" ] && chroot=1
+  enabled=1; [ -f "$MOD/disable" ] && enabled=0
+  js=""; n_ok=0; n_tot=0
+  mount_policy > "$TMPF"
+  while IFS='=' read -r k pt; do
+    n_tot=$((n_tot + 1))
+    if is_mounted "$pt"; then js="$js\"$k\":true,"; n_ok=$((n_ok + 1))
+    else js="$js\"$k\":false,"; fi
+  done < "$TMPF"
+  js=${js%,}
+  printf '{"ok":true,"chroot":%s,"distro":"%s","version":"%s","enabled":%s,' \
+    "$(b2j $chroot)" "$(distro_name)" "$(module_version)" "$(b2j $enabled)"
+  printf '"selinux":"%s","arch":"%s","kernel":"%s","pty_nodes":%s,"sessions":%s,' \
+    "$(getenforce 2>/dev/null)" "$(uname -m)" "$(uname -r | cut -c1-32)" \
+    "$(pty_count)" "$(session_pids | wc -l | tr -d ' ')"
+  printf '"mounts_ok":%s,"mounts_total":%s,"mounts":{%s}}\n' "$n_ok" "$n_tot" "$js"
+}
+
+# ------------------------------------------------------------------ test
+do_test() {
+  sec_begin "teste funcional (entrada no chroot)"
+  if [ ! -d "$R/usr" ]; then
+    fail "chroot ausente"
+    sec_end
+    return 1
+  fi
+  out=$(sh "$MOD/bin/arch-enter" -c 'echo IN_ARCH; id -u; uname -m; sed -n "s/^PRETTY_NAME=\"\(.*\)\"/\1/p" /etc/os-release' 2>&1)
+  rc=$?
+  if printf '%s' "$out" | grep -q IN_ARCH; then
+    uid=$(printf '%s\n' "$out" | sed -n 2p)
+    arch=$(printf '%s\n' "$out" | sed -n 3p)
+    distro=$(printf '%s\n' "$out" | sed -n 4p)
+    ok "entrou: uid=$uid arch=$arch distro=$distro (rc=$rc)"
+  else
+    fail "nao entrou no chroot (rc=$rc)"
+    printf '%s\n' "$out" | head -6 | sed 's/^/            /'
+  fi
+  sec_end
+}
+
+# ---------------------------------------------------------------- doctor
+do_doctor() {
+  T0=$(now_ms)
+  line "diagnostico do chroot ($MOD)"
+  sec_begin "chroot"
+  if [ -d "$R/usr" ]; then ok "raiz $R presente"; else fail "raiz $R ausente"; fi
+  if [ -x "$R/usr/bin/zsh" ]; then ok "zsh presente"; else fail "zsh ausente"; fi
+  if [ -f "$R/etc/os-release" ]; then ok "$(distro_name)"; else warn "os-release ausente"; fi
+  sec_end
+
+  sec_begin "montagens"
+  mount_policy > "$TMPF"
+  while IFS='=' read -r k pt; do
+    if is_mounted "$pt"; then ok "$k ($pt)"; else fail "$k nao montado ($pt)"; fi
+  done < "$TMPF"
+  sec_end
+
+  sec_begin "selinux"
+  ok "modo global: $(getenforce 2>/dev/null)"
+  if [ -x "$KSUD" ]; then
+    ok "ksud $("$KSUD" -V 2>/dev/null | head -1)"
+  else
+    fail "ksud ausente ($KSUD) — politica nao pode ser reaplicada"
+  fi
+  sec_end
+
+  sec_begin "termux"
+  W=/data/data/com.termux/files/home/.termux/shell
+  if [ -e "$W" ]; then
+    if grep -q 'arch-enter' "$W" 2>/dev/null; then
+      ok "~/.termux/shell aponta para o Arch"
+    else
+      warn "~/.termux/shell nao aponta para o Arch (sessao abre no Termux)"
+    fi
+  else
+    warn "~/.termux/shell ausente"
+  fi
+  if [ -e /data/adb/arch-enter ]; then ok "atalho /data/adb/arch-enter"; else warn "atalho /data/adb/arch-enter ausente"; fi
+  sec_end
+
+  sec_begin "webui"
+  W2=$MOD/webroot
+  if [ -f "$W2/index.html" ]; then
+    sz=$(wc -c < "$W2/index.html" 2>/dev/null | tr -d ' ')
+    ok "index.html presente ($sz bytes)"
+    ctx=$(ls -Zd "$W2" 2>/dev/null | awk '{print $1}')
+    case "$ctx" in
+      *system_file*) ok "contexto system_file (necessario para o WebView)" ;;
+      *) fail "contexto $ctx — a WebUI abre em branco; rode 'archctl repair'" ;;
+    esac
+    perm=$(ls -ld "$W2" 2>/dev/null | awk '{print $1}')
+    [ "$perm" = "drwxr-xr-x" ] && ok "permissoes 755" || warn "permissoes $perm (esperado drwxr-xr-x)"
+  else
+    fail "webroot/index.html ausente"
+  fi
+  sec_end
+
+  sec_begin "espaco e energia"
+  av=$(df -h /data 2>/dev/null | awk 'NR==2 {print $4}')
+  [ -n "$av" ] && ok "livre em /data: $av" || skip "df indisponivel"
+  ok "nenhum daemon residente (2 scripts no boot, ~1 s)"
+  sec_end
+
+  printf '\n== veredito ==\n'
+  printf '  ok=%s  montados=%s  avisos=%s  falhas=%s  (%s ms)\n' \
+    "$OKS" "$MNTS" "$WARNS" "$FAILS" "$(( $(now_ms) - T0 ))"
+  if [ "$FAILS" -eq 0 ] && [ "$WARNS" -eq 0 ]; then
+    echo "  VEREDITO: tudo certo"
+  elif [ "$FAILS" -eq 0 ]; then
+    echo "  VEREDITO: funcional, com $WARNS aviso(s)"
+  else
+    echo "  VEREDITO: $FAILS problema(s) — rode 'archctl repair'"
+  fi
+  [ "$FAILS" -eq 0 ]
+}
+
+summary() {
+  printf '\n== resumo ==\n'
+  printf '  ok=%s  montados=%s  avisos=%s  falhas=%s  (%s ms)\n' \
+    "$OKS" "$MNTS" "$WARNS" "$FAILS" "$(( $(now_ms) - T0 ))"
+  if [ "$FAILS" -eq 0 ]; then
+    echo "  resultado: OK"
+  else
+    echo "  resultado: ATENCAO — $FAILS falha(s) acima"
+  fi
+  [ "$FAILS" -eq 0 ]
+}
+
+do_logs() {
+  n=${1:-40}
+  case "$n" in ''|*[!0-9]*) n=40 ;; esac
+  echo "== $LOG/boot.log (ultimas $n) =="
+  tail -n "$n" "$LOG/boot.log" 2>/dev/null || echo "(vazio)"
+  echo
+  echo "== $LOG/repair.log (ultimas $n) =="
+  tail -n "$n" "$LOG/repair.log" 2>/dev/null || echo "(vazio)"
+}
+
+# ------------------------------------------------------------------ main
+case "$1" in
+  status)
+    [ "$2" = "--json" ] && do_status_json || do_status
+    ;;
+  doctor)
+    do_doctor 2>&1 | tee -a "$LOG/doctor.log"
+    ;;
+  repair)
+    do_repair 2>&1 | tee -a "$LOG/repair.log"
+    ;;
+  mounts) do_mounts ;;
+  policy) do_policy ;;
+  ttyfix) do_ttyfix ;;
+  files)  do_files ;;
+  webui)  heal_webroot ;;
+  sessions)
+    for pid in $(session_pids); do
+      echo "$pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-70)"
+    done
+    ;;
+  test)
+    do_test
+    ;;
+  logs) do_logs "$2" ;;
+  enter) exec "$MOD/bin/arch-enter" ;;
+  *)
+    cat <<EOF
+archctl — chroot Arch Linux ARM (rodin)
+
+  status [--json]   estado atual (json alimenta a WebUI)
+  doctor            diagnostico completo, nao altera nada
+  repair            politica + montes + tty + arquivos + webui
+  mounts            aplica a politica canônica e valida o marker
+  policy            so reaplica a politica SELinux
+  ttyfix            guarda do gpm.sh / zprofile
+  files             DNS / hosts / timezone / perms
+  webui             permissoes e contexto do webroot
+  sessions          processos dentro do chroot
+  test              teste funcional de entrada
+  logs [N]          ultimas N linhas dos logs (padrao 40)
+  enter             entra no chroot
+EOF
+    ;;
+esac

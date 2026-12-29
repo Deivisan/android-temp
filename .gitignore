@@ -1,0 +1,6 @@
+*.apk
+*.zip
+*.tar.zst
+*.sha256
+.superpowers/
+out/

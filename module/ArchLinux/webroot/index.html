@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0d12">
+<link rel="icon" href="icon.svg">
+<title>Arch Linux · DeiviCel</title>
+<style>
+  :root{
+    --bg:#0a0d12; --panel:#111a25; --line:#1b2735; --line2:#243749;
+    --fg:#e7eef7; --dim:#8fa3bb; --dimmer:#5f7389;
+    --accent:#1793d1; --accent2:#45c8ff;
+    --ok:#3ddc84; --warn:#f0b429; --bad:#ff6b6b;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:var(--bg);color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+  .wrap{max-width:640px;margin:0 auto;padding:0 14px}
+
+  header{position:sticky;top:0;z-index:20;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:rgba(10,13,18,.96)}
+  .head{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
+  .logo{width:38px;height:38px;border-radius:11px;overflow:hidden;background:#0b5f8a;flex:0 0 auto}
+  .logo img{width:100%;height:100%;display:block}
+  .titles{flex:1;min-width:0}
+  h1{margin:0;font-size:17px;font-weight:700;line-height:1.2}
+  .sub{margin:1px 0 0;font-size:11px;color:var(--dim);font-family:ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icon-btn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--dim)}
+  .icon-btn svg{width:17px;height:17px}
+  .icon-btn.spin svg{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .hero{margin-top:10px;border-radius:var(--r);padding:16px;background:var(--panel);border:1px solid var(--line2)}
+  .hero-main{display:flex;align-items:center;gap:11px}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--dimmer);flex:0 0 auto}
+  .dot.on{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+  .hero-txt strong{display:block;font-size:19px}
+  .hero-txt span{display:block;font-size:12px;color:var(--dim)}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .cell{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 11px;min-width:0}
+  .cell .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dimmer)}
+  .cell b{display:block;font-size:15px;font-weight:660;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .card{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px}
+  .card-head{display:flex;align-items:center;gap:9px}
+  .card-head .name{font-weight:680;font-size:14px;flex:1}
+  .card-head .state{font-size:11px;color:var(--dim);font-family:ui-monospace,monospace}
+  .toggle{font-size:11px;padding:6px 14px;border-radius:999px;border:1px solid var(--line2);background:#0b1219;color:var(--accent2)}
+  .toggle:active{background:var(--line2)}
+
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line2);background:#0e1721;color:var(--fg);font-size:12.5px;font-weight:620}
+  .row button.primary{background:var(--accent);border-color:transparent;color:#fff}
+
+  .term{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+  .term .run{display:flex;gap:7px}
+  input{flex:1;min-width:0;font:inherit;font-family:ui-monospace,monospace;font-size:12.5px;padding:10px;border-radius:10px;border:1px solid var(--line2);background:#0b1219;color:var(--fg);outline:none}
+  input::placeholder{color:#4b5d72}
+  input:focus{border-color:var(--accent)}
+  .btn-run{padding:10px 15px;border-radius:10px;border:0;font-weight:650;font-size:12.5px;background:var(--accent);color:#fff}
+  pre{margin:8px 0 0;max-height:200px;overflow:auto;padding:10px;border-radius:10px;background:#070b10;border:1px solid #16222f;
+    font-family:ui-monospace,monospace;font-size:11px;line-height:1.55;color:#cfe1f5;white-space:pre-wrap;word-break:break-word}
+  footer{padding:14px 4px 2px;text-align:center;color:#4a5c71;font-size:10.5px}
+  .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#16212e;border:1px solid var(--line2);color:var(--fg);
+    padding:9px 14px;border-radius:11px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.ok{border-color:rgba(61,220,132,.45)} .toast.bad{border-color:rgba(255,107,107,.45)}
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <div class="logo"><img src="icon.svg" alt="Arch"></div>
+    <div class="titles"><h1>Arch Linux</h1><p class="sub" id="sub">carregando…</p></div>
+    <button class="icon-btn" id="btn-refresh" aria-label="Atualizar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="hero-main">
+      <span class="dot" id="hero-dot"></span>
+      <div class="hero-txt"><strong id="hero-title">Verificando…</strong><span id="hero-sub">lendo o chroot</span></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="cell"><span class="k">montagens</span><b id="m-mounts">—</b></div>
+    <div class="cell"><span class="k">sessões</span><b id="m-sessions">—</b></div>
+    <div class="cell"><span class="k">memória</span><b id="m-mem">—</b></div>
+  </section>
+
+  <section class="grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="cell"><span class="k">carga</span><b id="m-load">—</b></div>
+    <div class="cell"><span class="k">temp. CPU</span><b id="m-tempcpu">—</b></div>
+    <div class="cell"><span class="k">bateria</span><b id="m-bat">—</b></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="dot" id="ob-dot"></span>
+      <span class="name">OpenBot</span>
+      <span class="state" id="ob-state">—</span>
+      <button class="toggle" id="ob-btn">verificar</button>
+    </div>
+  </section>
+
+  <div class="row">
+    <button class="primary" id="btn-repair">Reparar</button>
+    <button id="btn-logs">Logs</button>
+  </div>
+
+  <section class="term">
+    <div class="run">
+      <input id="cmd" placeholder="comando no chroot…" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <button class="btn-run" id="btn-run">Rodar</button>
+    </div>
+    <pre id="out">pronto.</pre>
+  </section>
+
+  <footer>ArchLinux · DeiviCel</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var MOD = '/data/adb/modules/ArchLinux';
+  var BIN = MOD + '/bin/archctl';
+  function $(s) { return document.querySelector(s); }
+  var out = $('#out');
+  var bridge = (typeof ksu !== 'undefined' && ksu) ? ksu : (window.ksu || null);
+
+  var seq = 0;
+  function norm(v) {
+    if (v == null) return { errno: 0, stdout: '', stderr: '' };
+    if (typeof v === 'string') return { errno: 0, stdout: v, stderr: '' };
+    var e = v.errno; if (e === undefined || e === null) e = v.code;
+    return { errno: (e === undefined || e === null) ? 0 : Number(e), stdout: v.stdout || '', stderr: v.stderr || '' };
+  }
+  function exec(cmd, timeoutMs) {
+    return new Promise(function (resolve) {
+      if (!bridge || typeof bridge.exec !== 'function') { resolve({ errno: -1, stdout: '', stderr: 'ksu.exec indisponível' }); return; }
+      var done = false;
+      var timer = setTimeout(function () { finish({ errno: -2, stdout: '', stderr: 'tempo esgotado' }); }, timeoutMs || 15000);
+      function finish(v) { if (done) return; done = true; clearTimeout(timer); resolve(norm(v)); }
+      var cbName = '__ksucb' + (++seq);
+      try {
+        var r = bridge.exec(cmd);
+        if (r && typeof r.then === 'function') { r.then(finish, function (e) { finish({ errno: -1, stdout: '', stderr: String(e) }); }); return; }
+        if (r !== undefined && r !== null) { finish(r); return; }
+      } catch (e) {}
+      try {
+        window[cbName] = function (code, stdout, stderr) { try { delete window[cbName]; } catch (_) { window[cbName] = undefined; } finish({ errno: code, stdout: stdout, stderr: stderr }); };
+        bridge.exec(cmd, '{}', cbName);
+      } catch (e) { finish({ errno: -1, stdout: '', stderr: String(e) }); }
+    });
+  }
+  function archCmd(cmd, timeoutMs) {
+    var inner = cmd.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`');
+    return exec('sh ' + MOD + '/bin/arch-enter -c "' + inner + '"', timeoutMs || 20000);
+  }
+  function toast(msg, kind) {
+    var t = $('#toast'); t.textContent = msg; t.className = 'toast show ' + (kind || '');
+    setTimeout(function () { t.className = 'toast ' + (kind || ''); }, 2200);
+  }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]; }); }
+
+  /* ---------- status do chroot (rápido, host) ---------- */
+  function apply(s) {
+    var healthy = !!s.chroot && s.mounts_ok === s.mounts_total;
+    $('#sub').textContent = (s.distro || 'Arch Linux') + ' · ' + (s.arch || '') + ' · ' + (s.kernel || '');
+    $('#hero-dot').className = 'dot ' + (healthy ? 'on' : (s.chroot ? 'warn' : 'bad'));
+    $('#hero-title').textContent = healthy ? 'Sistema saudável' : (s.chroot ? 'Atenção' : 'Offline');
+    $('#hero-sub').textContent = healthy ? 'chroot ativo · /data/arch' : (s.mounts_ok + '/' + s.mounts_total + ' montagens');
+    $('#m-mounts').textContent = s.mounts_ok + '/' + s.mounts_total;
+    $('#m-sessions').textContent = s.sessions;
+    $('#hero-dot').className = $('#hero-dot').className; // noop
+  }
+  async function refresh() {
+    var btn = $('#btn-refresh'); btn.classList.add('spin');
+    try {
+      var res = await exec('sh ' + BIN + ' status --json', 10000);
+      var raw = (res.stdout || '').trim(); var i = raw.indexOf('{');
+      if (i < 0) throw new Error((res.stderr || raw || 'sem status').slice(0, 120));
+      apply(JSON.parse(raw.slice(i, raw.lastIndexOf('}') + 1)));
+    } catch (e) {
+      $('#hero-dot').className = 'dot bad';
+      $('#hero-title').textContent = 'Sem resposta';
+      $('#hero-sub').textContent = String(e.message || e).slice(0, 120);
+    } finally { btn.classList.remove('spin'); }
+  }
+
+  /* ---------- recursos (host, rápido) ---------- */
+  function fmtTemp(raw) {
+    var v = Number(raw);
+    if (!raw || isNaN(v)) return '';
+    var c = v > 1000 ? v / 1000 : v / 10;
+    return c.toFixed(1).replace('.', ',') + '°';
+  }
+  async function recursos() {
+    var mem = await exec("awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t)printf \"%.1f/%.1fG\", (t-a)/1048576, t/1048576}' /proc/meminfo", 4000);
+    $('#m-mem').textContent = (mem.stdout || '').trim().replace(/\./g, ',') || '—';
+    var load = await exec("awk '{printf \"%s\", $1}' /proc/loadavg", 4000);
+    var lv = Number((load.stdout || '').trim());
+    $('#m-load').textContent = isNaN(lv) ? '—' : lv.toFixed(1).replace('.', ',');
+    var tc = await exec("m=0; for z in /sys/class/thermal/thermal_zone*; do case \"$(cat $z/type 2>/dev/null)\" in cpu-*) t=$(cat $z/temp 2>/dev/null); case \"$t\" in ''|*[!0-9]*) ;; *) [ \"$t\" -gt \"$m\" ] && m=$t;; esac;; esac; done; echo $m", 6000);
+    var tv = (tc.stdout || '').trim();
+    $('#m-tempcpu').textContent = (tv && tv !== '0') ? fmtTemp(tv) : '—';
+    var bat = await exec("printf '%s|%s' \"$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)\" \"$(cat /sys/class/power_supply/battery/temp 2>/dev/null)\"", 4000);
+    var bl = (bat.stdout || '').trim().split('|');
+    var bt = fmtTemp(bl[1]);
+    $('#m-bat').textContent = bl[0] ? bl[0] + '%' + (bt ? ' · ' + bt : '') : '—';
+  }
+
+  /* ---------- OpenBot (openbotctl do modulo OpenBot: impl dinamica) ---------- */
+  var MODOPEN = '/data/adb/modules/OpenBot';
+  async function openbotStatus() {
+    var r = await exec("sh " + MODOPEN + "/bin/openbotctl status --json", 12000);
+    var s = null;
+    try { s = JSON.parse((r.stdout || '').trim()); } catch (e) {}
+    var on = !!(s && s.running === '1');
+    $('#ob-dot').className = 'dot ' + (on ? 'on' : 'bad');
+    $('#ob-state').textContent = on ? (s.host_impl || 'online') : 'offline';
+    $('#ob-btn').textContent = on ? 'desligar' : 'ligar';
+    return on;
+  }
+  $('#ob-btn').addEventListener('click', async function () {
+    var btn = $('#ob-btn'); btn.disabled = true; btn.textContent = '…';
+    var on = await openbotStatus();
+    await exec("sh " + MODOPEN + "/bin/openbotctl " + (on ? 'off' : 'on'), 30000);
+    btn.disabled = false;
+    setTimeout(openbotStatus, 2500);
+  });
+
+  /* ---------- ações ---------- */
+  async function runCmd(cmd, label) {
+    var t0 = Date.now();
+    var res = await exec(cmd, 30000);
+    var body = [res.stdout, res.stderr].filter(function (x) { return x && x.trim(); }).join('\n').trim() || '(sem saída)';
+    out.innerHTML = '<span style="color:#5f7389">[' + new Date().toLocaleTimeString('pt-BR',{hour12:false}) + ']</span> <span style="color:#7fd3ff">$ ' + esc(label) + '</span> <span style="color:' + (res.errno===0?'#7ee2a8':'#ff9b9b') + '">rc=' + res.errno + ' · ' + (Date.now()-t0) + 'ms</span>\n' + esc(body);
+    toast(res.errno === 0 ? 'ok' : 'erro ' + res.errno, res.errno === 0 ? 'ok' : 'bad');
+  }
+  $('#btn-repair').addEventListener('click', function () { runCmd('sh ' + BIN + ' repair', 'archctl repair'); });
+  $('#btn-logs').addEventListener('click', function () { runCmd('sh ' + BIN + ' logs 40', 'archctl logs'); });
+  $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); openbotStatus(); });
+  $('#btn-run').addEventListener('click', async function () {
+    var input = $('#cmd'); var cmd = input.value.trim(); if (!cmd) return;
+    input.value = '';
+    if (/^archctl\b/.test(cmd)) { runCmd('sh ' + BIN + ' ' + cmd.replace(/^archctl\s*/, ''), cmd); return; }
+    var t0 = Date.now();
+    var res = await archCmd(cmd, 30000);
+    var body = [res.stdout, res.stderr].filter(function (x) { return x && x.trim(); }).join('\n').trim() || '(sem saída)';
+    out.innerHTML = '<span style="color:#5f7389">[' + new Date().toLocaleTimeString('pt-BR',{hour12:false}) + ']</span> <span style="color:#7fd3ff">$ ' + esc(cmd) + '</span> <span style="color:' + (res.errno===0?'#7ee2a8':'#ff9b9b') + '">rc=' + res.errno + ' · ' + (Date.now()-t0) + 'ms</span>\n' + esc(body);
+  });
+  $('#cmd').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#btn-run').click(); } });
+
+  /* ---------- boot ---------- */
+  refresh(); recursos(); openbotStatus();
+})();
+</script>
+</body>
+</html>

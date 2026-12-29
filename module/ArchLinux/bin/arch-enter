@@ -1,0 +1,223 @@
+#!/system/bin/sh
+# arch-enter — entrada oficial no chroot Arch Linux ARM do rodin
+#
+# Uso:
+#   arch-enter                 -> shell interativo (root, HOME=/home/deivi)
+#   arch-enter -c "comando"    -> executa comando e sai
+#
+# Aplica a mesma política de montagens do archctl, valida o marker e só então
+# inicia o shell. /run e /tmp são tmpfs antes de qualquer daemon.
+
+R=${ARCH_ROOT:-/data/arch}
+HOST=${ARCH_HOST_ROOT:-/}
+HOST=${HOST%/}
+MOUNTINFO=${ARCH_MOUNTINFO:-/proc/self/mountinfo}
+MOD=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
+[ -n "$MOD" ] || MOD=/data/adb/modules/ArchLinux
+MARKER=$R/run/.devsan-mounts-ok
+umask 077
+
+if [ ! -d "$R/usr" ]; then
+  echo "arch-enter: chroot nao encontrado em $R" >&2
+  exit 1
+fi
+
+MOUNTS_SNAP=""
+FAILED=0
+snapshot_mounts() { MOUNTS_SNAP=$(awk '{print $5}' "$MOUNTINFO" 2>/dev/null); }
+is_mounted() {
+  if [ -n "$MOUNTS_SNAP" ]; then
+    printf '%s\n' "$MOUNTS_SNAP" | grep -Fxq -- "$1"
+  else
+    mountpoint -q "$1" 2>/dev/null
+  fi
+}
+
+mount_policy() {
+  printf 'dev=%s\n' "$R/dev"
+  printf 'devpts=%s\n' "$R/dev/pts"
+  printf 'proc=%s\n' "$R/proc"
+  printf 'sys=%s\n' "$R/sys"
+  printf 'tmp=%s\n' "$R/tmp"
+  printf 'run=%s\n' "$R/run"
+  printf 'shm=%s\n' "$R/dev/shm"
+  printf 'system=%s\n' "$R/system"
+  printf 'apex=%s\n' "$R/apex"
+  printf 'linkerconfig=%s\n' "$R/linkerconfig"
+  printf 'sdcard=%s\n' "$R/mnt/sdcard"
+  printf 'data=%s\n' "$R/mnt/data-android"
+  for p in vendor odm product system_ext; do
+    [ -d "$HOST/$p" ] && printf '%s=%s\n' "$p" "$R/$p"
+  done
+  [ -d "$HOST/vendor" ] && printf 'vendor-ddk=%s\n' "$R/mnt/vendor-ddk"
+  [ -d "$HOST/sys/fs/selinux" ] && printf 'selinuxfs=%s\n' "$R/sys/fs/selinux"
+  return 0
+}
+
+try_mount() { # rotulo ponto tipo origem [opcoes]
+  lbl=$1; pt=$2; kind=$3; src=$4; opts=${5:-}
+  if is_mounted "$pt"; then return 0; fi
+  mkdir -p "$pt" 2>/dev/null
+  case "$kind" in
+    rbind) mount --rbind "$src" "$pt" 2>/dev/null ;;
+    bind)  mount --bind  "$src" "$pt" 2>/dev/null ;;
+    proc)  mount -t proc proc "$pt" 2>/dev/null ;;
+    tmpfs) mount -t tmpfs -o "$opts" tmpfs "$pt" 2>/dev/null ;;
+    selinuxfs) mount -t selinuxfs selinuxfs "$pt" 2>/dev/null ;;
+  esac
+  rc=$?
+  snapshot_mounts
+  if ! is_mounted "$pt"; then
+    printf 'arch-enter: %s nao montou (%s, rc=%s)\n' "$lbl" "$pt" "$rc" >&2
+    FAILED=1
+    return 1
+  fi
+  return 0
+}
+
+# Mesma ideia do archctl: particao ro (erofs/verity) com vista gravavel via
+# overlay (upper em tmpfs $R/run/.overlays — f2fs casefold nao serve de upper).
+# se falhar, cai pro bind puro e avisa.
+top_fstype() { awk -v p="$1" '$5==p{f=$(NF-2)} END{print f}' "$MOUNTINFO" 2>/dev/null; }
+try_overlay() { # rotulo ponto origem
+  lbl=$1; pt=$2; src=$3
+  name=$(basename "$pt")
+  upper="$R/run/.overlays/$name-upper"; work="$R/run/.overlays/$name-work"
+  if is_mounted "$pt" && [ "$(top_fstype "$pt")" = overlay ]; then return 0; fi
+  mkdir -p "$pt" "$upper" "$work" 2>/dev/null
+  mount -t overlay -o "lowerdir=$src,upperdir=$upper,workdir=$work" overlay "$pt" 2>/dev/null
+  rc=$?
+  snapshot_mounts
+  if is_mounted "$pt" && [ "$(top_fstype "$pt")" = overlay ]; then return 0; fi
+  printf 'arch-enter: overlay %s falhou (rc=%s), usando bind puro\n' "$lbl" "$rc" >&2
+  try_mount "$lbl" "$pt" rbind "$src"
+}
+
+write_mount_marker() {
+  local boot tmp
+  boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || boot=unknown
+  tmp=$(mktemp "$R/run/.devsan-mounts-ok.XXXXXX" 2>/dev/null) || return 1
+  {
+    printf 'version=2\nboot_id=%s\n' "$boot"
+    mount_policy | while IFS='=' read -r key pt; do
+      if is_mounted "$pt"; then printf '%s=1\n' "$key"; else printf '%s=0\n' "$key"; fi
+    done
+  } > "$tmp" || { rm -f -- "$tmp"; return 1; }
+  if grep -q '=0$' "$tmp"; then rm -f -- "$tmp"; return 1; fi
+  chmod 644 "$tmp" && mv -f "$tmp" "$MARKER" || { rm -f -- "$tmp"; return 1; }
+}
+
+ensure_mounts() {
+  snapshot_mounts
+  mount --make-private "$R" 2>/dev/null || true
+  for d in dev dev/pts proc sys tmp run dev/shm system apex linkerconfig \
+           mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
+    mkdir -p "$R/$d" 2>/dev/null
+  done
+
+  try_mount "/tmp"           "$R/tmp"              tmpfs tmpfs mode=1777,nosuid,nodev
+  try_mount "/run"           "$R/run"              tmpfs tmpfs mode=755,nosuid,nodev
+  try_mount "/dev"           "$R/dev"              rbind "$HOST/dev"
+  try_mount "/dev/pts"       "$R/dev/pts"          rbind "$HOST/dev/pts"
+  try_mount "/proc"          "$R/proc"             proc  -
+  try_mount "/sys"           "$R/sys"              rbind "$HOST/sys"
+  try_mount "/dev/shm"       "$R/dev/shm"          tmpfs tmpfs size=256M,mode=1777,nosuid,nodev
+  try_overlay "/system"        "$R/system"           "$HOST/system"
+  try_mount "/apex"          "$R/apex"             rbind "$HOST/apex"
+  try_mount "/linkerconfig"  "$R/linkerconfig"     rbind "$HOST/linkerconfig"
+  for p in vendor odm product system_ext; do
+    [ -d "$HOST/$p" ] && try_overlay "/$p" "$R/$p" "$HOST/$p"
+  done
+  [ -d "$HOST/vendor" ] && try_overlay "/mnt/vendor-ddk" "$R/mnt/vendor-ddk" "$HOST/vendor"
+  if [ -d "$HOST/sys/fs/selinux" ]; then
+    try_mount "/sys/fs/selinux" "$R/sys/fs/selinux" selinuxfs -
+  fi
+  storage=$HOST/storage/emulated/0
+  [ -d "$storage" ] || storage=$HOST/sdcard
+  try_mount "/mnt/sdcard"    "$R/mnt/sdcard"       bind "$storage"
+  try_mount "/mnt/data-android" "$R/mnt/data-android" bind "$HOST/data"
+
+  chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
+  write_mount_marker || FAILED=1
+  [ "$FAILED" -eq 0 ]
+}
+
+# Fast path: marker do boot atual + todos os mounts da policy presentes
+# (overlays com fstype overlay) conferidos num unico awk sobre o mountinfo.
+# Sem isto, cada janela nova refez mkdirs/greps/marker: ~1.4s medidos (2026-12-13).
+fast_path_ok() {
+  [ -r "$MARKER" ] || return 1
+  grep -qx 'version=2' "$MARKER" 2>/dev/null || return 1
+  grep -q '=0$' "$MARKER" 2>/dev/null && return 1
+  _boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || return 1
+  [ -n "$_boot" ] || return 1
+  grep -Fxq "boot_id=$_boot" "$MARKER" 2>/dev/null || return 1
+  _policy=$(mount_policy | cut -d= -f2- | tr '\n' ' ')
+  _ovl="$R/system $R/vendor $R/odm $R/product $R/system_ext $R/mnt/vendor-ddk"
+  POLICY="$_policy" OVL="$_ovl" awk '
+    BEGIN {
+      n=split(ENVIRON["POLICY"], want, " ")
+      for (i=1; i<=n; i++) if (want[i] != "") w[want[i]]=1
+      m=split(ENVIRON["OVL"], ov, " ")
+      for (j=1; j<=m; j++) if (ov[j] != "") o[ov[j]]=1
+    }
+    $5 in o { if ($(NF-2) != "overlay") bad=1 }
+    $5 in w { delete w[$5] }
+    END { exit((length(w)>0 || bad) ? 1 : 0) }
+  ' "$MOUNTINFO" 2>/dev/null
+}
+
+if ! fast_path_ok; then
+  ensure_mounts || exit 1
+fi
+
+# ---------------- pty ----------------
+# O pty do Termux vive em outra instância de devpts. O ruído de ttyname era
+# do gpm.sh chamando tty sem redirecionar stderr; archctl repair aplica a guarda.
+[ -e "$R/dev/ptmx" ] || ln -sf /dev/pts/ptmx "$R/dev/ptmx" 2>/dev/null
+
+# ---------------- arquivos basicos ----------------
+[ -s "$R/etc/resolv.conf" ] || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$R/etc/resolv.conf" 2>/dev/null
+grep -q ' localhost' "$R/etc/hosts" 2>/dev/null || printf '127.0.0.1 localhost\n::1 localhost\n' > "$R/etc/hosts" 2>/dev/null
+if [ ! -e "$R/etc/localtime" ] && [ -f "$R/usr/share/zoneinfo/America/Bahia" ]; then
+  ln -sf /usr/share/zoneinfo/America/Bahia "$R/etc/localtime" 2>/dev/null
+fi
+
+# ---------------- entrada ----------------
+TERM=${TERM:-xterm-256color}
+LANG=${LANG:-C.UTF-8}
+
+if [ "$1" = "-c" ]; then
+  shift
+  INNER_HOST=$(mktemp "$R/tmp/.arch-cmd.XXXXXX" 2>/dev/null) || {
+    echo "arch-enter: nao conseguiu criar comando temporario" >&2
+    exit 1
+  }
+  INNER_GUEST=/tmp/${INNER_HOST##*/}
+  trap 'rm -f -- "$INNER_HOST"' EXIT INT TERM
+  {
+    printf 'export HOME=/home/deivi\n'
+    printf 'source /home/deivi/.zshrc 2>/dev/null\n'
+    printf '%s\n' "$*"
+  } > "$INNER_HOST"
+  chmod 600 "$INNER_HOST"
+  chroot "$R" /usr/bin/env -i \
+    HOME=/home/deivi \
+    TERM="$TERM" \
+    LANG="$LANG" \
+    TMPDIR=/tmp \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin \
+    /bin/zsh "$INNER_GUEST"
+  rc=$?
+  rm -f -- "$INNER_HOST"
+  trap - EXIT INT TERM
+  exit "$rc"
+fi
+
+exec chroot "$R" /usr/bin/env -i \
+  HOME=/home/deivi \
+  TERM="$TERM" \
+  LANG="$LANG" \
+  TMPDIR=/tmp \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin \
+  /bin/zsh -l
