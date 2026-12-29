@@ -15,6 +15,14 @@ tabela de erros com a correção.
 - **Nunca** `adb uninstall`/`pm uninstall` app do usuário (Termux de outro canal fica).
 - **Nunca** `ksud profile set …` com JSON para conceder root (derrubou o system_server em
   29/12/2026). Root do Termux só pelo **popup Permitir** do gerenciador KernelSU.
+- **Nunca formate/apague o aparelho do dono**: proibido `uninstall --purge`,
+  `rm -rf /data/arch`, `rm -rf /data/data/com.termux`, factory reset, flash, fastboot,
+  `pm uninstall`. O caminho normal **não apaga nada**: só cria `/data/arch` (~2 GB), o
+  módulo em `/data/adb/modules/ArchLinux` e troca o login shell do Termux (com backup em
+  `~/.termux/shell.bak` se já existia um shell custom). Reboot só com OK explícito do dono.
+- **Este pacote será testado primeiro no aparelho do Kazuma (ColorOS 17)**: se
+  `getprop ro.build.version.release` não for 17 ou o device não for `rodin`, relate os
+  avisos do preflight e siga só com o que é reversível (nada de purge/reboot).
 - **Nunca** `ksud sepolicy apply` em runtime: com SUSFS v2.4.0 (KernelSU-Next #1735 /
   susfs4ksu MR 28) isso colide buckets e quebra `selinux_android_setcontext` de todos os
   apps. O sepolicy do módulo só roda no `post-fs-data` do boot.
@@ -36,7 +44,16 @@ alguma etapa falhar ou se quiser reproduzir à mão.
 
 ## Caminho curto (recomendado para agente)
 
+> **Antes de instalar qualquer coisa, rode `bash pc/preflight.sh` e leia o relatório.**
+> Ele é **somente leitura**: não escreve, não instala, não reinicia, não apaga nada.
+> Se der `BLOQUEADO` (falhas), pare e reporte ao dono do aparelho. Avisos (ex.: Android
+> diferente de 17, aparelho não-rodin, Termux sem bootstrap) não bloqueiam, mas devem ser
+> citados no relatório final.
+
 ```sh
+# 0) diagnostico somente leitura (sempre primeiro)
+bash pc/preflight.sh --serial 5T5LX8MJAMKZMZE6
+
 # 1) confere aparelho + root
 adb devices
 adb shell 'su -c id'                       # precisa conter uid=0
@@ -171,6 +188,7 @@ TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-config.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-adapt.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-arch-install.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-install.sh
+TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-preflight.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-verify.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-windows.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-sanitize.sh

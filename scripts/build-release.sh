@@ -29,7 +29,7 @@ cp "$APPSRC/termux-styling.apk" "$OUT/termux-styling-0.32.1.apk"
 # 3) pc-installer zip: scripts na raiz + module/ArchLinux + apps + LEIA-ME.txt
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/pc-installer.XXXXXX")
 trap 'rm -rf -- "$STAGE"' EXIT INT TERM
-cp pc/install.sh pc/uninstall.sh pc/verify.sh pc/install.ps1 pc/uninstall.ps1 pc/install.bat pc/uninstall.bat AGENTS.md "$STAGE/"
+cp pc/install.sh pc/uninstall.sh pc/verify.sh pc/preflight.sh pc/install.ps1 pc/uninstall.ps1 pc/install.bat pc/uninstall.bat AGENTS.md "$STAGE/"
 mkdir -p "$STAGE/module" "$STAGE/apps"
 cp -a module/ArchLinux "$STAGE/module/"
 cp "$OUT/termux-0.119.0-beta.3-arm64.apk" "$OUT/termux-api-0.54.1.apk" "$OUT/termux-styling-0.32.1.apk" "$STAGE/apps/"

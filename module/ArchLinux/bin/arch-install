@@ -272,6 +272,10 @@ cmd_termux() {
     return 1
   fi
   mkdir -p "$TERMUX/files/home/.termux" || return 1
+  # se ja existe um shell custom do usuario (nao e o nosso wrapper), guarda copia antes de trocar
+  if [ -e "$TERMUX/files/home/.termux/shell" ] && ! grep -q arch-enter "$TERMUX/files/home/.termux/shell" 2>/dev/null; then
+    cp -a "$TERMUX/files/home/.termux/shell" "$TERMUX/files/home/.termux/shell.bak" 2>/dev/null || true
+  fi
   # bootstrap existente pode ter ~/.termux/shell como symlink (chsh): remove antes de escrever
   # para nao seguir o link e sobrescrever o binario alvo; wrapper vira arquivo regular.
   rm -f "$TERMUX/files/home/.termux/shell"
