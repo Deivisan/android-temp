@@ -54,7 +54,7 @@ ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
 grep -q 'devsan/kazuma/profile.zsh' "$R/root/.zshrc"
 grep -q 'KAZUMA' "$R/root/.config/devsan/kazuma/profile.zsh"
 grep -q 'default_agent' "$R/root/.config/opencode/opencode.jsonc"
-grep -q 'muse-ember-1.1-free' "$R/root/.config/opencode/opencode.jsonc"
+grep -q 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
 [ -f "$R/root/.config/opencode/KAZUMA.md" ]
 # idempotente (nao duplica o source no .zshrc)
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
