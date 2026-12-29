@@ -62,7 +62,7 @@ echo tarball > "$T/rootfs.tar.gz"
 out=$(bash "$T/pkg/install.sh" --local "$T/rootfs.tar.gz" 2>&1)
 grep -q 'push .*module/ArchLinux /data/local/tmp/' "$LOG"
 grep -q -- '--module-from /data/local/tmp/ArchLinux --pubkey /data/local/tmp/rodin_arch.pub' "$LOG"
-grep -q -- '--source local /data/local/tmp/rootfs-local.tar' "$LOG"
+grep -q -- '--source local /data/local/tmp/rootfs-local.tar.gz' "$LOG"
 grep -q 'push .*rootfs.tar.gz /data/local/tmp/rootfs-local.tar' "$LOG"
 [ -f "$T/home/.ssh/rodin_arch" ] && [ -f "$T/home/.ssh/rodin_arch.pub" ]
 [ "$(stat -c %a "$T/home/.ssh/rodin_arch")" = 600 ]

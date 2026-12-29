@@ -203,7 +203,11 @@ cmd_install() {
   else
     write_status download 20 "baixando rootfs"
     mkdir -p "$TMPD"
-    _tar="$TMPD/arch-rootfs.tar.zst"
+    case "${_url%%\?*}" in
+      *.gz|*.tgz) _tar="$TMPD/arch-rootfs.tar.gz" ;;
+      *.zst|*.zstd) _tar="$TMPD/arch-rootfs.tar.zst" ;;
+      *) _tar="$TMPD/arch-rootfs.tar" ;;
+    esac
     rm -f "$_tar.part"
     if ! curl -fsSL --retry 3 -o "$_tar.part" "$_url"; then
       rm -f "$_tar.part"; die "download falhou ($_url)"

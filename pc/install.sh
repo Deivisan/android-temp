@@ -144,8 +144,13 @@ fi
 LOCAL_DEVICE=""
 if [ -n "$LOCAL" ]; then
   [ -f "$LOCAL" ] || dief "tarball local nao existe: $LOCAL"
-  "${ADB[@]}" push "$LOCAL" /data/local/tmp/rootfs-local.tar >/dev/null
-  LOCAL_DEVICE=/data/local/tmp/rootfs-local.tar
+  case "$LOCAL" in
+    *.gz|*.tgz) ext=tar.gz ;;
+    *.zst|*.zstd) ext=tar.zst ;;
+    *) ext=tar ;;
+  esac
+  LOCAL_DEVICE=/data/local/tmp/rootfs-local.$ext
+  "${ADB[@]}" push "$LOCAL" "$LOCAL_DEVICE" >/dev/null
 fi
 
 mkdir -p "$HOME/.ssh"

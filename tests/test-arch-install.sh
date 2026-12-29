@@ -148,6 +148,9 @@ status_field() { sed -n "s/^$1=//p" "$AI_TMP/arch-install.status" 2>/dev/null | 
 out=$(sh "$ENGINE" status --json)
 echo "$out" | grep -q '"installed":false'
 
+# O download oficial gzip precisa chegar ao tar como gzip.
+AI_ROOT="$T/official" sh "$ENGINE" install --source official >/dev/null
+grep -q 'tar -xzpf .*arch-rootfs.tar.gz' "$T/log/tar.log" || { tail -1 "$T/log/tar.log"; exit 1; }
 # (a) instala local
 out=$(sh "$ENGINE" install --source local "$FAKE_TAR" 2>&1)
 [ -d "$AI_ROOT/usr" ]
