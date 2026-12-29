@@ -257,13 +257,18 @@ cmd_termux() {
   mkdir -p "$TERMUX/files/home/.termux" || return 1
   cat > "$TERMUX/files/home/.termux/shell" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/sh
+# Ponte Termux -> Arch (Kazuma): abre direto no chroot, tudo montado, sem banner do Termux
+case "${1:-}" in
+  -c) exec /data/data/com.termux/files/usr/bin/sh "$@" ;;
+esac
+unset LD_PRELOAD
 if [ -x /data/adb/arch-enter ]; then
   exec su -c /data/adb/arch-enter
-else
-  exec /data/data/com.termux/files/usr/bin/zsh -l
 fi
+exec /data/data/com.termux/files/usr/bin/sh -l
 EOF
   chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid: o login do Termux so usa ~/.termux/shell se for -G
+  : > "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux
   _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
   if [ -n "$_uid" ]; then
     chown -R "$_uid:$_uid" "$TERMUX/files/home" 2>/dev/null
