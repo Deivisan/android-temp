@@ -14,12 +14,15 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [ -d "$R/usr" ] || { echo "build-rootfs: chroot ausente em $R" >&2; exit 1; }
 [ -f "$HERE/sanitize.sh" ] || { echo "build-rootfs: sanitize.sh ausente em $HERE" >&2; exit 1; }
 
-# 1) para o sshd do chroot (se o pidfile existir e o processo viver)
+# 1) para sshd e qualquer processo do chroot (gpg-agent etc.)
 if [ -f "$R/run/sshd.pid" ]; then
   _pid=$(cat "$R/run/sshd.pid" 2>/dev/null)
   [ -n "$_pid" ] && kill "$_pid" 2>/dev/null
-  sleep 1
 fi
+for _p in $(ls -ld /proc/[0-9]*/root 2>/dev/null | grep " -> $R" | sed -n 's|.*/proc/\([0-9]*\)/root.*|\1|p'); do
+  kill "$_p" 2>/dev/null
+done
+sleep 1
 
 # 2) desmonta tudo que estiver sob $R (repete ate nao sobrar nada) para o tar nao atravessar mounts
 _i=0

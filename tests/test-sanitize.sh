@@ -25,7 +25,9 @@ echo vt > "$R/var/tmp/x"; echo pid > "$R/run/sshd.pid"
 echo 'root:x:0:0::/root:/bin/bash' > "$R/etc/passwd"
 echo '#!/bin/sh' > "$R/usr/bin/zsh"; chmod 755 "$R/usr/bin/zsh"
 
+if command -v python3 >/dev/null 2>&1; then python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$R/etc/sock-teste" 2>/dev/null || true; fi
 ARCH_ROOT=$R sh rootfs/sanitize.sh
+[ ! -e "$R/etc/sock-teste" ]
 
 # segredos fora
 [ -z "$(ls "$R/etc/ssh"/ssh_host_* 2>/dev/null)" ]

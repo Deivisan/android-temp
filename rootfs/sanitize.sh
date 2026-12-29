@@ -29,6 +29,9 @@ if [ -d "$R/var/log" ]; then
   find "$R/var/log" -type f 2>/dev/null | while IFS= read -r f; do : > "$f" 2>/dev/null; done
 fi
 
+# sockets (ex.: S.gpg-agent) — o toybox tar falha com tipo 140000
+find "$R" -type s -exec rm -f {} + 2>/dev/null
+
 # temporarios (inclusive ocultos)
 for t in "$R/tmp" "$R/var/tmp" "$R/run"; do
   [ -d "$t" ] || continue
