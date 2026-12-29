@@ -172,6 +172,9 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 | zstd do toybox falha (`error 11`) | zstd CLI quebrado no rodin | rootfs é `.tar.gz` |
 | WebUI em branco | webroot em contexto errado | `chcon -R u:object_r:system_file:s0 webroot` |
 | `adb: no devices/emulators found` / `error: closed` (USB cai) | cabo/porta instável | repetir `adb devices`; rodar scripts no aparelho (`/data/local/tmp/*.sh`) em vez de quoting inline; pausar reboot durante instalação |
+| Reboot por software (`adb reboot`/`svc power reboot`) aparece como `kernel_panic/AP_WDT` no AEE | rotulo do AEE do MTK para reset de AP neste ROM; boot volta em ~25 s e pstore nao muda (dump velho do 6.6.143) | nao e panic real; ligar pelo botao da `reboot_longkey`. Nao usar como indicador de falha |
+| Umount de clone do chroot desmonta `/dev/pts`/`/sys/fs/selinux` do host | toybox `mount` ignora `--make-rprivate`; rbind fica `shared:` peer do host | `make_chroot_private()` via `chroot $R /usr/bin/mount --make-rprivate` (util-linux) — o pacote ja faz |
+| `arch-enter: Permission denied` depois de `ksud module install` | instalador do ksud extrai scripts 644 | `customize.sh` no zip faz `chmod 755` + guarda no `post-fs-data.sh` |
 | `/tmp` do PC dá `EDQUOT` | tmpfs com quota | `TMPDIR=$HOME/.cache/tmp/opencode` |
 
 ## Diagnóstico quando algo falha

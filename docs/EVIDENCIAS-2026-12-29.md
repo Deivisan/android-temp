@@ -91,3 +91,32 @@
 - `ksud module install` do zip corrigido (module.prop na raiz) validado de novo: "Module
   installed successfully!" (fica em `/data/adb/modules_update/ArchLinux`, aplica no boot;
   o anterior falhou porque /data estava 700 root no momento).
+
+
+## Reboot/panic: investigacao e saneamento (20:13-20:41)
+
+- **AEE `pureason=kernel_panic / poffreason=AP_WDT` e `ro.boot.bootreason=kernel_panic` aparecem em
+  QUALQUER reboot por software neste rodin/Infinity-X** (testado com `adb reboot` e
+  `svc power reboot`): o boot volta em ~25 s, sem entrada nova no ramoops (pstore
+  `console-ramoops` e md5 identico desde o comeco, kernel `6.6.143` de 08/12 — dump velho do
+  slot/kernel antigo, nao do 6.6.166 atual). Ligar no botao (`reboot_longkey`) da reason limpa.
+  Nao e hang do nosso modulo; o `AP_WDT` e o rotulo do AEE para reset de AP.
+- **Bug real encontrado e corrigido (propagacao de mount):** toybox `mount` NAO suporta
+  `--make-rprivate` (ignora/erro); os `rbind` do chroot (`/dev`, `/dev/pts`, `/sys/fs/selinux`,
+  `/apex`, ...) ficavam em peer group `shared:` com o host. Desmontar um clone do chroot
+  propagava e desmontava `/dev/pts` e `/sys/fs/selinux` do Android (adbd sem pty, SELinux
+  Disabled). **Fix:** `make_chroot_private()` usa `chroot $R /usr/bin/mount --make-rprivate`
+  (util-linux do Arch, mesmo namespace) em cada ponto do chroot; validado
+  `shared_chroot=0`, `umount -l` de todos os clones nao afeta mais o host.
+- **Bug real 2 (perms via ksud):** o instalador do KernelSU extrai `bin/*` e `*.sh` como 644
+  (`arch-enter: Permission denied` depois de aplicar `modules_update`). **Fix:** `customize.sh`
+  no zip (chmod 755) + guarda no `post-fs-data.sh`; validado no `modules_update` (755).
+- **Estrategia SELinux:** removido o `ksud sepolicy apply` manual do `post-fs-data.sh` — o
+  KernelSU/BakaSU carrega `sepolicy.rule` nativamente some no boot (docs oficiais do modulo).
+  Validado apos reboot com `getenforce=Enforcing`: Termux abriu, `zsh` root com
+  `/proc/<pid>/root -> /data/arch`. `selinux_hide` esta DISABLED (bugs KSU-Next #1735,
+  KSU #4093, BakaSU #634 / susfs4ksu MR 28; o fonte local do kernel 6.6.166 ja tem
+  `type_value` = fix MR 28).
+- **Boot final validado 4x** (20:38 longkey, `adb reboot` 20:39, `svc power reboot` 20:40):
+  `boot.log` 17/17 mounts, `archctl doctor` ok=30 falhas=0, sshd 2222, host
+  `/dev/pts`+`selinuxfs` montados, `modules_update` aplicado, Termux->Arch ok.
