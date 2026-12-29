@@ -2,6 +2,8 @@
 # post-fs-data — cedo no boot: prepara o chroot, reaplica a politica SELinux
 # e garante que a WebUI continue carregavel (dono, permissoes e contexto).
 MODDIR=${0%/*}
+# auto-cura: ksud instalador extrai os scripts sem +x; garante exec dos binarios
+chmod 755 "$MODDIR/bin/"* "$MODDIR"/*.sh 2>/dev/null
 LOG="$MODDIR/log"
 R=/data/arch
 mkdir -p "$LOG" 2>/dev/null

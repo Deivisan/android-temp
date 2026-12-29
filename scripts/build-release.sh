@@ -16,6 +16,9 @@ rm -f "$OUT/ArchLinux-module-$VERSION.zip"
 if ! unzip -Z1 "$OUT/ArchLinux-module-$VERSION.zip" | grep -qx "module.prop"; then
   echo "build-release: zip do modulo sem module.prop na raiz" >&2; exit 1
 fi
+if ! unzip -Z1 "$OUT/ArchLinux-module-$VERSION.zip" | grep -qx "customize.sh"; then
+  echo "build-release: zip do modulo sem customize.sh (chmod +x dos scripts no ksud)" >&2; exit 1
+fi
 if unzip -Z1 "$OUT/ArchLinux-module-$VERSION.zip" | grep -q "^ArchLinux/"; then
   echo "build-release: zip do modulo nao pode ter pasta ArchLinux/ na raiz" >&2; exit 1
 fi
