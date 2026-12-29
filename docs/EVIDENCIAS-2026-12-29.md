@@ -1,0 +1,64 @@
+# Evidências — 29/12/2026 (rodin, Android 17, KernelSU Next 3.4.2-414-g020e3080)
+
+## Validado no aparelho do Deivi
+
+- **Ciclo A (PC Linux, release)** — `install.sh` do `pc-installer-v1.4.0.zip`:
+  `arch-install.status` `stage=done rc=0`; `archctl doctor` → `ok=26 falhas=0`
+  (depois `ok=31 falhas=0`); 18/18 mounts; sshd porta 2222; aceite uid 0 / hostname
+  KAZUMA / `/tmp` no disco / `opencode` / `cmd package` pelo env Android; SSH
+  `root@IP` com zsh.
+- **Módulo v1.4.0 atualizado** em `/data/adb/modules/ArchLinux` (push direto das
+  correções): sem reaplicar sepolicy em runtime; `ksud` descoberto em
+  `/data/adb/ksud` e `/data/adb/ksu/bin/ksud`; wrapper Termux com
+  `/system/bin/su` absoluto.
+- **Termux**:
+  - bootstrap error 403 (files criado como root) → corrigido com
+    `chown -R uid:gid /data/data/com.termux/files` no `arch-install termux`;
+  - abrir o Termux com grant do popup → `zsh -l` root rodando com
+    `/proc/<pid>/root -> /data/arch`, hostname KAZUMA, `OpenCode-Rodin` presente.
+- **Correções de código aplicadas e testadas offline** (todos os testes PASS):
+  - `fix(policy)` nunca reaplicar sepolicy em runtime (bug SUSFS v2.4.0 /
+    KernelSU-Next #1735 / MR 28); `ksud` em KSU Next + BakaSU.
+  - `fix(termux)` chown -R de `files` inteiro; wrapper `/system/bin/su` absoluto;
+    universal para bootstrap existente (remove symlink do `chsh` antes de escrever,
+    backup `~/.termux/shell.bak`, `touch` em `.hushlogin`, `chmod 2755` por último).
+  - `fix(install)` `--force` extrai via `chroot $R /usr/bin/tar` (symlinks absolutos
+    do rootfs, ex. licenses do vim) — corrige `tar: ... not under '/data/arch'`.
+  - `fix(arch-enter)` `_uz` sem `exec` (comando temporário `.arch-cmd.*` não ficava
+    mais largado no `/tmp` do chroot ao usar `arch-enter -c`).
+- **Ciclo B (motor como a WebUI chama, `install --source release --force`)**:
+  primeira execução falhou em `extract` pelo bug do tar descrito acima (chroot
+  reextraído parcialmente; status `stage=error rc=1`); correção aplicada e reexecução
+  iniciada em 29/12 18:47 (resultado não coletado: USB/adb caiu — pendente conferir
+  `status` quando o aparelho reconectar).
+
+## Preparado para o agente de IA (primeiro tester externo: Kazuma, ColorOS 17)
+
+- `AGENTS.md` (raiz): playbook completo — regras de ouro (não formatar/não apagar,
+  nunca `ksud profile set` JSON, nunca sepolicy runtime, reboot só com OK), pré-requisitos,
+  caminho curto, passo a passo manual, critérios de aceite, tabela de erros medidos e
+  diagnóstico.
+- `pc/preflight.sh`: diagnóstico **somente leitura** (aparelho/Android/kernel,
+  root/ksud/gerenciador, SELinux, espaço, ferramentas, Termux/bootstrap/dono/symlink,
+  estado do Arch/módulo). Exit 0 OK / 1 BLOQUEADO. Teste offline PASS.
+- `pc/install.sh`: `--module-zip ZIP` (sideload via `ksud module install` com fallback
+  de caminho `/data/adb/ksud` → `/data/adb/ksu/bin/ksud`), download automático dos APKs
+  que faltarem (URLs do `config.env`), abertura do Termux para bootstrap quando
+  necessário, mantém `--module-from` quando não há zip.
+- `pc/verify.sh`: critérios de aceite (su, doctor falhas=0/tudo certo, arch-enter id/
+  hostname, status done/rc=0, zsh + OpenCode-Rodin, wrapper 2755 + hushlogin, sshd,
+  getenforce). Teste offline PASS.
+- Testes offline: config, adapt, arch-install, pc-install, pc-preflight, pc-verify,
+  pc-windows (NOT_TESTED pwsh), sanitize, webui, archlinux-mounts (sudo) — **todos PASS**.
+- Release v1.4.0 re-publicada com os zips atualizados (módulo 128022 B; pc-installer
+  78542444 B).
+
+## Pendente
+
+- Ciclo B: conferir `arch-install.status` do `--force` reexecutado (deve estar
+  `stage=done rc=0`; `nota-teste` preservado em `/data/arch/root`).
+- Ciclo C (`install.sh --official`, fallback tarball oficial ~1,3 GB) — não executado.
+- Ciclo D (reboot para validar post-fs-data/service/sshd) — precisa de OK do Deivi.
+- Ciclo E (`uninstall.sh` sem purge + reinstalar módulo) — não executado.
+- `pc/preflight.sh` contra aparelho real: ainda não rodado (adb caiu; testado só offline).
+- Reboot/WebUI no aparelho do Kazuma (ColorOS 17) — a confirmar pelo tester.
