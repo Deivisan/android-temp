@@ -270,7 +270,7 @@ case "${1:-}" in
 esac
 unset LD_PRELOAD
 # /data/adb e 700 root: o Termux nao consegue stat/testar arch-enter; chama su direto
-exec su -c /data/adb/arch-enter
+exec /system/bin/su -c /data/adb/arch-enter
 EOF
   : > "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux
   _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
