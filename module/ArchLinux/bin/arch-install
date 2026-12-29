@@ -275,8 +275,7 @@ EOF
   : > "$TERMUX/files/home/.hushlogin" 2>/dev/null   # sem motd/boas-vindas do Termux
   _uid=$(stat -c %u "$TERMUX" 2>/dev/null)
   if [ -n "$_uid" ]; then
-    chown -R "$_uid:$_uid" "$TERMUX/files/home" 2>/dev/null
-    chown -h "$_uid:$_uid" "$TERMUX/files/home/.termux/shell" 2>/dev/null
+    chown -R "$_uid:$_uid" "$TERMUX/files" 2>/dev/null   # files inteiro: o Termux precisa escrever para extrair o bootstrap
   fi
   chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid por ultimo (chown limpa o bit): login do Termux exige -G
   chmod 644 "$TERMUX/files/home/.hushlogin" 2>/dev/null

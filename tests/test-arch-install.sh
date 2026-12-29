@@ -234,7 +234,7 @@ W="$AI_TERMUX_DIR/files/home/.termux/shell"
 [ "$(stat -c %a "$W")" = 2755 ]
 grep -q 'arch-enter' "$W"
 [ -f "$AI_TERMUX_DIR/files/home/.hushlogin" ]
-grep -q 'chown -R 10411:10411 .*files/home' "$T/log/chown.log"
+grep -q 'chown -R 10411:10411 .*files' "$T/log/chown.log"
 # idempotente
 sh "$ENGINE" termux >/dev/null
 # app ausente + --apk -> pm install e cria wrapper
