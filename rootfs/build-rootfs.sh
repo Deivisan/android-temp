@@ -57,7 +57,7 @@ _sha=$(awk '{print $1}' "$OUT.sha256")
 echo "OUT=$OUT"
 echo "SIZE=$_sz"
 echo "SHA256=$_sha"
-if [ -n "$_sz" ] && [ "$_sz" -ge 2147483648 ]; then
+if [ -n "$_sz" ] && [ "$(( $_sz / 1048576 ))" -ge 2048 ]; then
   echo "build-rootfs: AVISO: arquivo >= 2 GB (limite de asset do GitHub)" >&2
   exit 2
 fi
