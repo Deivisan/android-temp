@@ -70,6 +70,21 @@ b2j() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
 
 # Política canônica: chave=caminho na vista atual. As chaves são estáveis entre
 # a vista do host (/data/arch/...) e a vista de dentro do chroot (/...).
+
+# toybox mount NAO suporta --make-rprivate (ignora/erro); os rbinds de /dev/pts, /sys/fs/selinux
+# etc ficavam shared com o host e um umount propagava para o Android. util-linux do chroot
+# (mesmo namespace) suporta: aplica --make-rprivate por ponto de montagem visivel no chroot.
+make_chroot_private() {
+  [ -x "$R/usr/bin/mount" ] || return 0
+  _sh=$(awk -v r="$R/" 'index($5, r)==1 && /shared:/ {c++} END{print c+0}' /proc/self/mountinfo 2>/dev/null)
+  [ "${_sh:-0}" = 0 ] || true
+  [ "${_sh:-0}" = 0 ] && return 0
+  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /sys/fs/selinux; do
+    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || true
+  done
+  return 0
+}
+
 mount_policy() {
   printf 'dev=%s\n' "$R/dev"
   printf 'devpts=%s\n' "$R/dev/pts"
@@ -183,7 +198,6 @@ do_mounts() {
     sec_end
     return 1
   fi
-  mount --make-rprivate "$R" 2>/dev/null || true
   for d in dev dev/pts dev/binderfs proc sys tmp run dev/shm system apex linkerconfig \
            mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
     mkdir -p "$R/$d" 2>/dev/null
@@ -225,8 +239,8 @@ do_mounts() {
   # dele ja quebrou perms do host). ANDROID_DATA aponta p/ dir vazio; cmd/pm funcionam sem bind.
   if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null && info "bind /data antigo desmontado"; snapshot_mounts; fi
 
-  # rbind de um mount shared cria clone shared de novo: quebra a propagacao DEPOIS de montar tudo
-  mount --make-rprivate "$R" 2>/dev/null || true
+  # quebra propagacao shared DEPOIS de montar tudo (util-linux no chroot; toybox nao suporta)
+  make_chroot_private
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   if write_mount_marker; then
     ok "marker validado ($MARKER)"
