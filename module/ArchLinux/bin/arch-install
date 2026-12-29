@@ -333,7 +333,12 @@ EOF
   fi
   chmod 2755 "$TERMUX/files/home/.termux/shell"   # setgid por ultimo (chown limpa o bit): login do Termux exige -G
   chmod 644 "$TERMUX/files/home/.hushlogin" 2>/dev/null
-  chcon -R u:object_r:app_data_file:s0 "$TERMUX/files" 2>/dev/null
+  _ctx=$(ls -Zd "$TERMUX" 2>/dev/null | awk '{print $1}')
+  case "$_ctx" in
+    u:object_r:app_data_file:s0:c[0-9]*)
+      chcon -Rh "$_ctx" "$TERMUX/files" || { warn "falha ao restaurar contexto do Termux"; return 1; } ;;
+    *) warn "contexto do Termux desconhecido; labels preservados" ;;
+  esac
   say "wrapper do Termux ok ($TERMUX/files/home/.termux/shell)"
   return 0
 }

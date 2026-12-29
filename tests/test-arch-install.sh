@@ -256,7 +256,14 @@ grep -q shell-original "$AI_TERMUX_DIR/files/home/.termux/shell"
 
 # (g) termux: app instalado mas nunca aberto (sem files/home)
 rm -rf "$AI_TERMUX_DIR"; mkdir -p "$AI_TERMUX_DIR"
+# O contexto do app deve incluir as categorias MLS e nao seguir symlinks.
+cat > "$B/ls" <<'X'
+#!/bin/sh
+if [ "$1" = -Zd ]; then echo "u:object_r:app_data_file:s0:c143,c257,c512,c768 $2"; else exec /bin/ls "$@"; fi
+X
+chmod +x "$B/ls"
 sh "$ENGINE" termux >/dev/null
+grep -Fx "chcon -Rh u:object_r:app_data_file:s0:c143,c257,c512,c768 $AI_TERMUX_DIR/files" "$FAKE_LOG/chcon.log" || { echo 'FAIL: contexto MLS'; exit 1; }
 W="$AI_TERMUX_DIR/files/home/.termux/shell"
 [ -f "$W" ] && [ -x "$W" ]
 [ "$(stat -c %a "$W")" = 2755 ]
