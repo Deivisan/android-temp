@@ -98,3 +98,15 @@ Square WebUI icon 512x512: rounded-square deep blue gradient background from #17
 - Aplicar ícone adaptativo: foreground 108dp (safe zone central 66dp), background sólido `#1793D1` ou mestre próprio; gerar `ic_launcher.png` 48/72/96/144/192 para launcher legado e `ic_launcher_foreground.png` 432×432 para xxxhdpi.
 - Não substituir o logo oficial por versão gerada se ela distorcer o “A”; em caso de dúvida, usar o SVG oficial (já embutido) e só usar IA para fundo/brilho/ilustração.
 - Manter os arquivos-fonte em `android/app/src/main/assets/brand/` ou `docs/design/` para reaplicar sem perder os mestres.
+
+## Centralização do logo oficial (medido)
+
+O `pathData` do logo Arch tem bbox `x 22.75..188.91`, `y 16.62..182.81` (166,16 × 166,19); centro real `(105.83, 99.71)`, não `(96, 96)`. Para centralizar em qualquer viewport V e escala s: `translateX = V/2 - 105.83*s`, `translateY = V/2 - 99.715*s`.
+
+Aplicado na RC10:
+- `ic_launcher_foreground.xml` (108dp, s=0.3): `translate(22.25, 24.09)` → centro 54,00 × 54,00.
+- `ic_arch_logo.xml` (192): grupo `translate(-9.83, -3.72)` → centro 96 × 96.
+- `webroot/icon.svg` (192, s=0.72): `translate(19.8, 14.2)` → A em x=96, acima do texto Rodin; `icon.png` regerado (centro medido 95,5/96).
+- `webroot/banner.svg` (1000×300, s=0.75): `translate(42.94, 75.2)` → padding esquerdo 60 e centro vertical 150; `banner.png` regerado.
+
+Status dos mestres: **nenhum PNG de IA gerado ainda** (1–10 pendentes). Vetoriais atuais já corrigidos e aplicados.

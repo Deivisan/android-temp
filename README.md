@@ -21,7 +21,7 @@ credencial vem embutida.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## RC9 — app ArchLinux + autoinstalação + atualizador
+## RC10 — app ArchLinux + autoinstalação + atualizador
 
 Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIPs com `bash scripts/build-full.sh` (requerem os payloads em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
 
