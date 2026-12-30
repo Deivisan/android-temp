@@ -35,7 +35,7 @@ credencial vem embutida.
 
 1. Baixe `pc-installer-v1.4.0.zip`, extraia.
 2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
-3. Flags: `--official` (baixa o tarball oficial + aplica os fixes), `--local ARQ.tar`
+3. Flags: `--official` (bloqueado até configurar URL HTTPS e hash confiável), `--local ARQ.tar`
    (offline), `--module-zip ZIP` (sideload do módulo via `ksud module install`),
    `--no-termux`, `--no-module`, `--serial SERIAL`.
 4. Diagnóstico antes de instalar: `./preflight.sh` (somente leitura). Verificação: `./verify.sh` (exit 0 = critérios de aceite verdes).
@@ -120,7 +120,8 @@ o `update.json` (commit no `main`).
 - Alvo: `rodin` com Android 17 + KernelSU Next. Não são testados outros aparelhos.
 - Nada toca `/system`, `/vendor`, `/boot`, slot, recovery, bootloader ou `fastboot`.
 - Rootfs do release: 955 MB (`.tar.gz`, sha256 no `config.env`); fallback oficial:
-  `arch-install install --source official` (~1,3 GB de download).
+  desativado por padrão. Para usar `--source official`, configure `OFFICIAL_ROOTFS_URL` (HTTPS) e `OFFICIAL_ROOTFS_SHA256` do mesmo arquivo, obtido de fonte autenticada, no config.env do módulo. Não use o hash calculado de um download não verificado.
+- ColorOS sem curl no Android: `pc/install.sh` (inclusive Git Bash) baixa a release no PC com curl, confere SHA256 antes do envio e usa o modo local. Sem curl no PC, use `--local` com um pacote já verificado. O fallback não se aplica à WebUI nem ao PowerShell.
 - `opencode` no chroot usa o modelo free do OpenCode Zen; cota grátis pode esgotar
   ("Free usage limit reached") — configure um provedor quando quiser.
 

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 [ "${RELEASE_TAG:-}" = "v1.4.0" ]
 case "$ROOTFS_URL" in *rootfs-archlinuxarm-rodin-20261229.tar.gz) ;; *) echo "ROOTFS_URL: $ROOTFS_URL"; exit 1 ;; esac
-[ "$OFFICIAL_ROOTFS_URL" = "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz" ]
+[ -z "$OFFICIAL_ROOTFS_URL" ] && [ -z "$OFFICIAL_ROOTFS_SHA256" ] || exit 1
 case "$TERMUX_APK_URL" in *termux-0.119.0-beta.3-arm64.apk) ;; *) echo "TERMUX_APK_URL: $TERMUX_APK_URL"; exit 1 ;; esac
 case "$TERMUX_API_APK_URL" in *termux-api-0.54.1.apk) ;; *) echo "TERMUX_API_APK_URL"; exit 1 ;; esac
 case "$TERMUX_STYLING_APK_URL" in *termux-styling-0.32.1.apk) ;; *) echo "TERMUX_STYLING_APK_URL"; exit 1 ;; esac

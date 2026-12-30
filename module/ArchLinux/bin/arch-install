@@ -190,9 +190,10 @@ cmd_install() {
       ;;
   esac
   if [ "$_src" = official ]; then
-    _url=${OFFICIAL_ROOTFS_URL:-http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz}
-    _sha=""
-    warn "fonte oficial (tarball rolling, sem sha fixo)"
+    _url=${OFFICIAL_ROOTFS_URL:-}
+    _sha=${OFFICIAL_ROOTFS_SHA256:-}
+    printf '%s\n' "$_sha" | grep -Eq '^[a-f0-9]{64}$' || die "defina OFFICIAL_ROOTFS_SHA256 confiavel em config.env ou use --source local com arquivo verificado"
+    case "$_url" in https://*) ;; *) die "OFFICIAL_ROOTFS_URL exige HTTPS" ;; esac
   fi
 
   _tar=""

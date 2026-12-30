@@ -149,6 +149,12 @@ out=$(sh "$ENGINE" status --json)
 echo "$out" | grep -q '"installed":false'
 
 # O download oficial gzip precisa chegar ao tar como gzip.
+if AI_ROOT="$T/unverified" sh "$ENGINE" install --source official >"$T/refused" 2>&1; then
+  echo "FAIL: aceitou oficial sem hash"; exit 1
+fi
+grep -q OFFICIAL_ROOTFS_SHA256 "$T/refused"
+[ ! -d "$T/unverified/usr" ]
+echo "OFFICIAL_ROOTFS_SHA256=$SHA" >> "$T/config.env"
 AI_ROOT="$T/official" sh "$ENGINE" install --source official >/dev/null
 grep -q 'tar -xzpf .*arch-rootfs.tar.gz' "$T/log/tar.log" || { tail -1 "$T/log/tar.log"; exit 1; }
 # (a) instala local
