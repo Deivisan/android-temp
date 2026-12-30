@@ -30,6 +30,7 @@ EOF
 cat >"$T/bin/chroot" <<'EOF'
 #!/bin/bash
 set -eu
+if [[ "$*" == *"/bin/zsh -l"* ]]; then echo 'FAIL: --mounts abriu zsh' >&2; exit 9; fi
 for host in "$ARCH_ROOT"/tmp/.arch-cmd.*; do
   [ -e "$host" ] || continue
   [[ $(stat -c %a "$host") == 600 ]]
@@ -95,6 +96,7 @@ inner=$(cat "$ARCH_TEST_INNER_SEEN")
 [[ -z $(find "$T/root/tmp" -name '.arch-cmd.*' -print -quit) ]]
 grep -q '^vendor-ddk=1$' "$T/root/run/.devsan-mounts-ok"
 
+sh "$T/module/bin/arch-enter" --mounts
 # Teste real de chroot em rootfs isolado: o guest precisa receber /tmp/... e
 # conseguir abrir o script. Copiamos zsh/env e suas libs, sem pacotes novos.
 rm -f "$T/bin/chroot"

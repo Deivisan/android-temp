@@ -24,7 +24,7 @@ start() {
     return 0
   fi
   [ -x "$R/usr/bin/sshd" ] || { echo "arch-sshd: sshd ausente em $R"; return 1; }
-  [ -x "$ENTER" ] && sh "$ENTER" --mounts
+  [ -x "$ENTER" ] && sh "$ENTER" --mounts || { echo "arch-sshd: montagens indisponiveis"; return 1; }
   mkdir -p "$R/run/sshd" 2>/dev/null
   chmod 700 "$R/run/sshd" 2>/dev/null
   if unshare -u true 2>/dev/null; then

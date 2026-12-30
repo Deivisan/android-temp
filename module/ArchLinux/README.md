@@ -49,10 +49,7 @@ loader. O `favicon` é `data:` URI, para não gerar 404 no log.
 
 ### SELinux
 
-O kernel do `rodin` é **enforcing-only** (`setenforce 0` falha). O módulo aplica
-`permissive untrusted_app_27` — só o domínio do Termux relaxa; o resto do
-sistema continua `Enforcing`. Sem isso, o Android 17 recusa
-`exec("$PREFIX/bin/login")` e nenhuma sessão abre.
+KernelSU carrega as regras no boot. A v1.4.1 não torna o domínio compartilhado permissivo. O wrapper mantém as categorias MLS do aplicativo.
 
 ### Montagens
 
@@ -60,8 +57,8 @@ Política canônica e idempotente, aplicada por `archctl`, `arch-enter`, pelo
 `mounts.zsh` e pelo gatekeeper `scripts/arch-mounts.sh`:
 
 - `/dev`, `/dev/pts`, `/proc`, `/sys`, `/dev/shm`;
-- `/tmp` e `/run` em **tmpfs antes de qualquer daemon**;
-- `/system`, `/apex`, `/linkerconfig`, `/mnt/sdcard` e `/mnt/data-android`;
+- `/tmp` em disco e `/run` em tmpfs;
+- `/system`, `/apex`, `/linkerconfig`, `/mnt/sdcard` (sem bind de `/data`);
 - `/vendor`, `/odm`, `/product`, `/system_ext` e `/mnt/vendor-ddk` quando a
   partição de origem existir;
 - `selinuxfs` explicitamente em `/sys/fs/selinux` quando o host o expõe.
@@ -69,7 +66,7 @@ Política canônica e idempotente, aplicada por `archctl`, `arch-enter`, pelo
 `/media/sdcard` e `/sdcard` não são mais criados como aliases. O caminho
 canônico do storage é `/mnt/sdcard`.
 
-Depois de cada reparo, o marker `/run/.devsan-mounts-ok` (versão 2) só é
+Depois de cada reparo, o marker `/run/.devsan-mounts-ok` (versão 3) só é
 gravado se **todos** os pontos da política estiverem montados. O fast path do
 Zsh revalida o boot ID, os mountpoints, os tmpfs e o `devpts` do topo antes de
 confiar no marker. `try_mount` relê o snapshot imediatamente após o mount:
@@ -96,7 +93,7 @@ archctl status [--json]   # estado (usado pela WebUI)
 archctl doctor            # diagnóstico completo, não altera nada
 archctl repair            # política + montes + tty + arquivos + webui
 archctl mounts            # só remonta
-archctl policy            # só reaplica SELinux
+arch-enter --mounts       # valida sem abrir o shell
 archctl ttyfix            # guarda do gpm.sh/zprofile
 archctl files             # DNS/hosts/TZ/perms
 archctl webui             # perms/contexto do webroot

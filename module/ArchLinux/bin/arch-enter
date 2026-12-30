@@ -6,7 +6,7 @@
 #   arch-enter -c "comando"    -> executa comando e sai
 #
 # Aplica a mesma política de montagens do archctl, valida o marker e só então
-# inicia o shell. /run e /tmp são tmpfs antes de qualquer daemon.
+# inicia o shell. /run é tmpfs, /tmp fica no disco antes de qualquer daemon.
 
 R=${ARCH_ROOT:-/data/arch}
 HOST=${ARCH_HOST_ROOT:-/}
@@ -184,14 +184,14 @@ fast_path_ok() {
   grep -Fxq "boot_id=$_boot" "$MARKER" 2>/dev/null || return 1
   _policy=$(mount_policy | cut -d= -f2- | tr '\n' ' ')
   _ovl="$R/system $R/vendor $R/odm $R/product $R/system_ext $R/mnt/vendor-ddk"
-  POLICY="$_policy" OVL="$_ovl" awk '
+  POLICY="$_policy" OVL="$_ovl" awk -v root="$R/" '
     BEGIN {
       n=split(ENVIRON["POLICY"], want, " ")
       for (i=1; i<=n; i++) if (want[i] != "") w[want[i]]=1
       m=split(ENVIRON["OVL"], ov, " ")
       for (j=1; j<=m; j++) if (ov[j] != "") o[ov[j]]=1
     }
-    index($5,"'"$R"'/")==1 && / shared:/ { bad=1 }
+    index($5,root)==1 && / shared:/ { bad=1 }
     $5 in o { if ($(NF-2) != "overlay") bad=1 }
     $5 in w { delete w[$5] }
     END { exit((length(w)>0 || bad) ? 1 : 0) }
@@ -201,6 +201,8 @@ fast_path_ok() {
 if ! fast_path_ok; then
   ensure_mounts || exit 1
 fi
+
+[ "$1" = --mounts ] && exit 0
 
 # ---------------- pty ----------------
 # O pty do Termux vive em outra instância de devpts. O ruído de ttyname era
