@@ -25,7 +25,7 @@ Candidata na branch `feat/rodin-full`; `v1.4.1` continua estável. A RC9 traz o 
 
 | Arquivo | Tamanho | SHA256 |
 |---|---:|---|
-| `out/ArchLinux-app-v1.0.1.apk` | 9284953 | `6d32dbbac8b237ffc4265b18fa847698cbcded0282de43da5bf9809a9f717e6e` |
+| `out/ArchLinux-app-v1.0.1.apk` | 9284985 | `6d32dbbac8b237ffc4265b18fa847698cbcded0282de43da5bf9809a9f717e6e` |
 | `out/ArchLinux-Lite-v1.5.0-rc9.zip` | 136053 | `cf7c3554c4787635ae8aa2f61fffc89135665a69b6ea78a5279f5cb8eacefabd` |
 | `out/ArchLinux-Full-v1.5.0-rc9.zip` | 1000179672 | `ea777996b1e6b49a4008ce7984886045eda8208547e87b52c4542f2c045ef922` |
 
