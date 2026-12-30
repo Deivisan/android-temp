@@ -21,12 +21,12 @@ credencial vem embutida.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## RC6 — app ArchLinux + autoinstalação
+## RC7 — app ArchLinux + autoinstalação
 
 Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIPs com `bash scripts/build-full.sh` (requerem os payloads em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
 
 1. No Android, instale o ZIP **Lite** (online) ou **Full** (offline) pelo KernelSU e reinicie.
-2. Abra a WebUI → **Instalar Arch**. O painel mostra etapas animadas, progresso e log ao vivo; se falhar, mostra diagnóstico copiável. Ao final, o app **ArchLinux** é instalado automaticamente (a Full usa `payload/archlinux.apk`; a Lite baixa com SHA256).
+2. Abra a WebUI → **Instalar Arch**. O painel mostra etapas animadas, progresso e log ao vivo; se falhar, mostra diagnóstico copiável. Ao final, o app **ArchLinux** (`com.deivitech.archlinuxrodin`) é instalado automaticamente (a Full usa `payload/archlinux.apk`; a Lite baixa com SHA256).
 3. Abra o app **ArchLinux**. A primeira sessão precisa de root: se aparecer "Sessão encerrada", use **Abrir KernelSU → Superusuário → ativar ArchLinux → Reconectar**. Depois, abrir o app cai direto em `Rodin >`.
 4. Abas, divisão vertical/horizontal, temas, tamanho de fonte e importação de .ttf/.otf ficam em `+`, `◫` e `⚙`. O console WebUI e o SSH 2222 continuam disponíveis.
 

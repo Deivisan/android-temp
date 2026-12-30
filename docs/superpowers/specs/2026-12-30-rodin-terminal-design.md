@@ -1,6 +1,6 @@
 # Rodin Terminal + autoinstalação — desenho proposto
 
-> Status: **aprovado e implementado na RC6** (app ArchLinux, package `dev.deivisan.archlinux`, autoinstalação ligada na instalação nova).
+> Status: **aprovado e implementado na RC6** (app ArchLinux, package `com.deivitech.archlinuxrodin`, autoinstalação ligada na instalação nova).
 > Base: `android-temp` 30/12/2026; ver `docs/RELEASE-1.5.0-rc6.md`.
 > Regra desta frente: nada de conceder root automaticamente, desativar Play Protect, usar bypass de targetSdk ou tocar em partições do Android.
 

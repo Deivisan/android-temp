@@ -1,4 +1,4 @@
-package dev.deivisan.archlinux
+package com.deivitech.archlinuxrodin
 
 import android.os.Bundle
 import android.view.WindowManager

@@ -9,11 +9,11 @@ val releaseAlias = System.getenv("RODIN_KEY_ALIAS") ?: "archlinux"
 val releaseKeyPass = System.getenv("RODIN_KEY_PASS") ?: releasePass
 
 android {
-    namespace = "dev.deivisan.archlinux"
+    namespace = "com.deivitech.archlinuxrodin"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "dev.deivisan.archlinux"
+        applicationId = "com.deivitech.archlinuxrodin"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

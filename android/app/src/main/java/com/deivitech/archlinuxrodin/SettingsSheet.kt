@@ -1,4 +1,4 @@
-package dev.deivisan.archlinux
+package com.deivitech.archlinuxrodin
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts

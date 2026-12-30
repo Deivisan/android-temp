@@ -398,7 +398,7 @@ cmd_terminal() {
     esac
   done
   load_config
-  _pkg=${TERMINAL_PACKAGE:-dev.deivisan.archlinux}
+  _pkg=${TERMINAL_PACKAGE:-com.deivitech.archlinuxrodin}
   _want=${TERMINAL_VERSIONCODE:-0}
   _have=$(app_installed_version "$_pkg" || true)
   if [ -n "$_have" ] && [ "$_have" -ge "$_want" ] 2>/dev/null; then

@@ -1,4 +1,4 @@
-package dev.deivisan.archlinux
+package com.deivitech.archlinuxrodin
 
 import android.content.Context
 import androidx.compose.runtime.getValue

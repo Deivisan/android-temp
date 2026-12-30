@@ -1,4 +1,4 @@
-package dev.deivisan.archlinux
+package com.deivitech.archlinuxrodin
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
