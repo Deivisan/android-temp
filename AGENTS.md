@@ -61,20 +61,20 @@ adb shell 'su -c id'                       # precisa conter uid=0
 
 # 2) baixa o zip do módulo do release (a menos que já exista em out/)
 mkdir -p out
-curl -fsSL -o out/ArchLinux-Lite-v0.5.zip \
-  https://github.com/Deivisan/android-temp/releases/download/v0.5/ArchLinux-Lite-v0.5.zip
+curl -fsSL -o out/ArchLinux-Lite-v0.1.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v0.1/ArchLinux-Lite-v0.1.zip
 
 # 3) instala TUDO pelo PC (Linux; no Windows use install.bat/install.ps1)
 #    instala/atualiza APKs se faltarem (baixa do release), instala o módulo via
 #    ksud module install (ou copia module/ArchLinux), extrai o rootfs, adapta, sobe sshd,
 #    aplica o wrapper do Termux e instala a chave SSH do PC
-bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-Lite-v0.5.zip
+bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-Lite-v0.1.zip
 
 # 4) verifica critérios de aceite (exit 0 = tudo verde)
 bash pc/verify.sh --serial 5T5LX8MJAMKZMZE6
 ```
 
-Se `out/ArchLinux-Lite-v0.5.zip` não existir e o `--module-zip` for omitido, o
+Se `out/ArchLinux-Lite-v0.1.zip` não existir e o `--module-zip` for omitido, o
 `install.sh` copia `module/ArchLinux` direto (via `arch-install --module-from`), que
 também deixa o módulo ativo sem reboot. Os APKs ausentes são baixados do release
 automaticamente (URLs em `module/ArchLinux/config.env`).
@@ -96,7 +96,7 @@ O `install.sh` termina imprimindo `ssh -p 2222 -i ~/.ssh/rodin_arch root@<IP>`.
 ```sh
 S=5T5LX8MJAMKZMZE6
 # 0) módulo KernelSU (sideload do zip; também pode ser feito em KernelSU → Módulos → Instalar de um arquivo)
-adb -s $S push out/ArchLinux-Lite-v0.5.zip /data/local/tmp/
+adb -s $S push out/ArchLinux-Lite-v0.1.zip /data/local/tmp/
 adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-module-v1.4.1.zip'"
 adb -s $S shell 'su -c "ls -l /data/adb/modules/ArchLinux/bin/arch-install"'
 
@@ -229,4 +229,4 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 `adapt`, WebUI em `webroot/`, `share/rodin/{profile.zsh,RODIN.md,opencode.jsonc}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
 `scripts/build-release.sh`, `tests/`, `docs/`. Release canônico: `Deivisan/android-temp`
-release único `v0.5` (ZIPs Lite/Full, APK do app, rootfs e APKs do Termux).
+release único `v0.1` (ZIPs Lite/Full, APK do app, rootfs e APKs do Termux).

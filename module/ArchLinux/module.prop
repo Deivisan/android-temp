@@ -1,7 +1,7 @@
 id=ArchLinux
 name=Arch Linux (chroot)
-version=0.5
-versionCode=500
+version=0.1
+versionCode=1
 author=Deivison Santana
 description=Rodin Linux — Arch Linux ARM em chroot no Android com KernelSU. WebUI com console root, diagnóstico e reparo. Zsh, Git, OpenSSH e OpenCode. Não precisa de Termux. Reinicie e abra a WebUI.
 webuiIcon=icon.png

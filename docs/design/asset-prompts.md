@@ -103,7 +103,7 @@ Square WebUI icon 512x512: rounded-square deep blue gradient background from #17
 
 O `pathData` do logo Arch tem bbox `x 22.75..188.91`, `y 16.62..182.81` (166,16 × 166,19); centro real `(105.83, 99.71)`, não `(96, 96)`. Para centralizar em qualquer viewport V e escala s: `translateX = V/2 - 105.83*s`, `translateY = V/2 - 99.715*s`.
 
-Aplicado na 0.5:
+Aplicado na 0.1:
 - `ic_launcher_foreground.xml` (108dp, s=0.3): `translate(22.25, 24.09)` → centro 54,00 × 54,00.
 - `ic_arch_logo.xml` (192): grupo `translate(-9.83, -3.72)` → centro 96 × 96.
 - `webroot/icon.svg` (192, s=0.72): `translate(19.8, 14.2)` → A em x=96, acima do texto Rodin; `icon.png` regerado (centro medido 95,5/96).

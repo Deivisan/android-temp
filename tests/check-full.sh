@@ -6,8 +6,8 @@ source module/ArchLinux/config.env
 unzip -tq "$zip"
 prop=$(unzip -p "$zip" module.prop)
 grep -qx 'id=ArchLinux' <<<"$prop"
-grep -qx 'version=0.5-full' <<<"$prop"
-if grep -q '^updateJson=' <<<"$prop"; then exit 1; fi
+grep -qx 'version=0.1-full' <<<"$prop"
+grep -qx 'updateJson=https://raw.githubusercontent.com/Deivisan/android-temp/main/update-full.json' <<<"$prop"
 unzip -p "$zip" config.env | grep -x 'OFFLINE=1'
 lite=${2:?ZIP Lite}
 for archive in "$zip" "$lite"; do
@@ -28,8 +28,8 @@ for pair in "rootfs.tar.gz:$ROOTFS_SHA256" "termux.apk:$TERMUX_APK_SHA256"; do
   unzip -p "$zip" "payload/${pair%:*}" | sha256sum | grep -F "${pair#*:}"
 done
 test "$(stat -c %s "$zip")" -lt 2147483648
-unzip -p "$lite" module.prop | grep -Fx 'version=0.5-lite'
-unzip -p "$lite" module.prop | grep '^updateJson=https://'
+unzip -p "$lite" module.prop | grep -Fx 'version=0.1-lite'
+unzip -p "$lite" module.prop | grep -Fx 'updateJson=https://raw.githubusercontent.com/Deivisan/android-temp/main/update.json'
 if unzip -Z1 "$lite" | grep '^payload/'; then exit 1; fi
 
 echo PASS-FULL-LITE
