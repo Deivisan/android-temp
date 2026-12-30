@@ -38,14 +38,14 @@ is_mounted() {
 # etc ficavam shared com o host e um umount propagava para o Android. util-linux do chroot
 # (mesmo namespace) suporta: aplica --make-rprivate por ponto de montagem visivel no chroot.
 make_chroot_private() {
-  [ -x "$R/usr/bin/mount" ] || return 0
-  _sh=$(awk -v r="$R/" 'index($5, r)==1 && /shared:/ {c++} END{print c+0}' /proc/self/mountinfo 2>/dev/null)
-  [ "${_sh:-0}" = 0 ] || true
-  [ "${_sh:-0}" = 0 ] && return 0
-  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /sys/fs/selinux; do
-    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || true
+  _mounts=${MOUNTINFO:-/proc/self/mountinfo}
+  _shared=$(awk -v r="$R/" 'index($5,r)==1 && / shared:/ {print 1; exit}' "$_mounts") || return 1
+  [ -n "$_shared" ] || return 0
+  [ -x "$R/usr/bin/mount" ] || return 1
+  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /mnt/data-android /tmp; do
+    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || :
   done
-  return 0
+  awk -v r="$R/" 'index($5,r)==1 && / shared:/ {exit 1}' "$_mounts"
 }
 
 mount_policy() {
@@ -123,6 +123,7 @@ write_mount_marker() {
 
 ensure_mounts() {
   snapshot_mounts
+  make_chroot_private || return 1
   for d in dev dev/pts dev/binderfs proc sys tmp run dev/shm system apex linkerconfig \
            mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
     mkdir -p "$R/$d" 2>/dev/null
@@ -165,7 +166,7 @@ ensure_mounts() {
   if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null; snapshot_mounts; fi
 
   # quebra propagacao shared DEPOIS de montar tudo (util-linux no chroot; toybox nao suporta)
-  make_chroot_private
+  make_chroot_private || return 1
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   write_mount_marker || FAILED=1
   [ "$FAILED" -eq 0 ]
@@ -190,6 +191,7 @@ fast_path_ok() {
       m=split(ENVIRON["OVL"], ov, " ")
       for (j=1; j<=m; j++) if (ov[j] != "") o[ov[j]]=1
     }
+    index($5,"'"$R"'/")==1 && / shared:/ { bad=1 }
     $5 in o { if ($(NF-2) != "overlay") bad=1 }
     $5 in w { delete w[$5] }
     END { exit((length(w)>0 || bad) ? 1 : 0) }

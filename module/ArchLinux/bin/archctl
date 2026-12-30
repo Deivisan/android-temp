@@ -75,14 +75,14 @@ b2j() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
 # etc ficavam shared com o host e um umount propagava para o Android. util-linux do chroot
 # (mesmo namespace) suporta: aplica --make-rprivate por ponto de montagem visivel no chroot.
 make_chroot_private() {
-  [ -x "$R/usr/bin/mount" ] || return 0
-  _sh=$(awk -v r="$R/" 'index($5, r)==1 && /shared:/ {c++} END{print c+0}' /proc/self/mountinfo 2>/dev/null)
-  [ "${_sh:-0}" = 0 ] || true
-  [ "${_sh:-0}" = 0 ] && return 0
-  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /sys/fs/selinux; do
-    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || true
+  _mounts=${MOUNTINFO:-/proc/self/mountinfo}
+  _shared=$(awk -v r="$R/" 'index($5,r)==1 && / shared:/ {print 1; exit}' "$_mounts") || return 1
+  [ -n "$_shared" ] || return 0
+  [ -x "$R/usr/bin/mount" ] || return 1
+  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /mnt/data-android /tmp; do
+    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || :
   done
-  return 0
+  awk -v r="$R/" 'index($5,r)==1 && / shared:/ {exit 1}' "$_mounts"
 }
 
 mount_policy() {
@@ -198,6 +198,7 @@ do_mounts() {
     sec_end
     return 1
   fi
+  make_chroot_private || { fail "montagens compartilhadas"; return 1; }
   for d in dev dev/pts dev/binderfs proc sys tmp run dev/shm system apex linkerconfig \
            mnt/sdcard mnt/data-android mnt/vendor-ddk sys/fs/selinux vendor odm product system_ext; do
     mkdir -p "$R/$d" 2>/dev/null
@@ -240,7 +241,7 @@ do_mounts() {
   if is_mounted "$R/mnt/data-android"; then umount -l "$R/mnt/data-android" 2>/dev/null && info "bind /data antigo desmontado"; snapshot_mounts; fi
 
   # quebra propagacao shared DEPOIS de montar tudo (util-linux no chroot; toybox nao suporta)
-  make_chroot_private
+  make_chroot_private || { fail "montagens compartilhadas"; return 1; }
   chmod 1777 "$R/tmp" "$R/dev/shm" 2>/dev/null
   if write_mount_marker; then
     ok "marker validado ($MARKER)"

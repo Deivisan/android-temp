@@ -72,6 +72,8 @@ X
 cat > "$B/umount" <<'X'
 #!/bin/bash
 echo "umount $*" >> "$FAKE_LOG/umount.log"
+[ "${UM_MODE:-}" != fail ] || exit 1
+if [ -n "${AI_MOUNTINFO:-}" ] && [ -z "${UM_MODE:-}" ]; then sed -i "\\| $2 |d" "$AI_MOUNTINFO"; fi
 exit 0
 X
 cat > "$B/chown" <<'X'
@@ -120,6 +122,7 @@ cp -a "$REPO/module/ArchLinux/share" "$MOD/share"
 cat > "$MOD/bin/archctl" <<'X'
 #!/bin/bash
 echo "archctl $*" >> "$FAKE_LOG/archctl.log"
+[ "${FAIL_REPAIR:-0}" != 1 ] || exit 1
 exit 0
 X
 cat > "$MOD/bin/arch-sshd" <<'X'
@@ -203,6 +206,21 @@ grep -q "umount -l $AI_ROOT/dev" "$T/log/umount.log"
 first=$(head -1 "$T/log/umount.log")
 case "$first" in *mnt/data-android*) ;; *) echo "FAIL ordem umount: $first"; exit 1 ;; esac
 
+# Nenhuma extração se o mount continuou ativo ou a propagação é shared.
+for mode in fail stale shared; do
+  printf '7 0 0:1 / %s/dev rw %s - tmpfs tmpfs rw\n' "$AI_ROOT" "${mode}:2" > "$T/mountinfo"
+  : > "$T/log/umount.log"
+  count=$(wc -l < "$T/log/tar.log")
+  if UM_MODE=$mode AI_MOUNTINFO="$T/mountinfo" sh "$ENGINE" install --source local "$FAKE_TAR" --force >/dev/null 2>&1; then
+    echo "FAIL: extraiu com mount $mode"; exit 1
+  fi
+  [ "$count" = "$(wc -l < "$T/log/tar.log")" ]
+  if [ "$mode" = shared ]; then [ ! -s "$T/log/umount.log" ]; fi
+done
+printf 'stage=idle\npct=0\nmsg=desinstalado\nrc=0\n' > "$AI_TMP/arch-install.status"
+sh "$ENGINE" status --json | grep -q '"state":"idle"'
+if FAIL_REPAIR=1 sh "$ENGINE" install --force --source local "$FAKE_TAR" >/dev/null 2>&1; then echo 'FAIL: repair falhou e retornou done'; exit 1; fi
+[ "$(status_field stage)" = error ]
 # (d) sha errado -> rc=1 e sem usr
 rm -rf "$AI_ROOT"
 cat > "$T/config-bad.env" <<X

@@ -36,7 +36,7 @@ write_status() { # stage pct msg [rc]
   mkdir -p "$TMPD" 2>/dev/null
   {
     printf 'stage=%s\npct=%s\nmsg=%s\n' "$_s" "$_p" "$_m"
-    [ -n "$_r" ] && printf 'rc=%s\n' "$_r"
+    [ -z "$_r" ] || printf 'rc=%s\n' "$_r"
   } > "$STATUS.tmp.$$" 2>/dev/null && mv -f "$STATUS.tmp.$$" "$STATUS" 2>/dev/null
 }
 
@@ -96,7 +96,7 @@ cmd_status() {
     case "$_stage" in
       done)  _state=done ;;
       error) _state=error ;;
-      "")    _state=idle ;;
+      idle|"") _state=idle ;;
       *)     if [ -n "$_rc" ] && [ "$_rc" != 0 ]; then _state=error; else _state=running; fi ;;
     esac
   fi
@@ -118,31 +118,30 @@ cmd_status() {
 # apex -> /apex, mnt/sdcard -> /storage/emulated/0, etc) apontam para o Android; extrair por cima
 # deles faria o tar gravar metadados em /data, /apex... do host (quebra perms do Android).
 unmount_chroot_mounts() {
-  # quebra propagacao shared antes de desmontar (senao umount do clone desmonta /dev/pts do host)
-  make_chroot_private
   _mi=${AI_MOUNTINFO:-/proc/self/mountinfo}
-  [ -f "$_mi" ] || return 0
-  _pts=$(awk -v r="$R/" 'index($5, r)==1 {print $5}' "$_mi" 2>/dev/null | awk '{n=gsub(/\//,"/"); print n, $0}' | sort -rn | sed 's/^[0-9]* //')
-  [ -n "$_pts" ] || return 0
-  printf '%s\n' "$_pts" | while IFS= read -r _mp; do
-    [ -n "$_mp" ] && [ "$_mp" != "$R" ] || continue
-    if umount -l "$_mp" 2>/dev/null; then say "desmontado antes de extrair: $_mp"; else warn "nao desmontei $_mp (seguindo)"; fi
-  done
-  return 0
+  [ -r "$_mi" ] || die "mountinfo indisponivel"
+  make_chroot_private || die "montagens compartilhadas: desmontagem bloqueada"
+  _pts=$(awk -v r="$R/" 'index($5,r)==1 {n=gsub(/\//,"/",$5); print n,$5}' "$_mi" | sort -rn | sed 's/^[0-9]* //')
+  if [ -n "$_pts" ]; then
+    printf '%s\n' "$_pts" | while IFS= read -r _mp; do
+      umount -l "$_mp" || exit 1
+    done || die "desmontagem incompleta: extracao bloqueada"
+  fi
+  awk -v r="$R/" 'index($5,r)==1 {exit 1}' "$_mi" || die "ainda ha montagens: extracao bloqueada"
 }
 
 # toybox mount NAO suporta --make-rprivate (ignora/erro); os rbinds de /dev/pts, /sys/fs/selinux
 # etc ficavam shared com o host e um umount propagava para o Android. util-linux do chroot
 # (mesmo namespace) suporta: aplica --make-rprivate por ponto de montagem visivel no chroot.
 make_chroot_private() {
-  [ -x "$R/usr/bin/mount" ] || return 0
-  _sh=$(awk -v r="$R/" 'index($5, r)==1 && /shared:/ {c++} END{print c+0}' /proc/self/mountinfo 2>/dev/null)
-  [ "${_sh:-0}" = 0 ] || true
-  [ "${_sh:-0}" = 0 ] && return 0
-  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /sys/fs/selinux; do
-    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || true
+  _mounts=${AI_MOUNTINFO:-/proc/self/mountinfo}
+  _shared=$(awk -v r="$R/" 'index($5,r)==1 && / shared:/ {print 1; exit}' "$_mounts") || return 1
+  [ -n "$_shared" ] || return 0
+  [ -x "$R/usr/bin/mount" ] || return 1
+  for _p in /dev /proc /sys /run /system /apex /linkerconfig /vendor /odm /product /system_ext /mnt/sdcard /mnt/vendor-ddk /mnt/data-android /tmp; do
+    chroot "$R" /usr/bin/mount --make-rprivate "$_p" 2>/dev/null || :
   done
-  return 0
+  awk -v r="$R/" 'index($5,r)==1 && / shared:/ {exit 1}' "$_mounts"
 }
 
 cmd_install() {
@@ -277,9 +276,9 @@ cmd_install() {
   fi
 
   write_status repair 94 "repair (montes/politica/webui)"
-  sh "$MODDIR/bin/archctl" repair || warn "archctl repair com avisos"
+  sh "$MODDIR/bin/archctl" repair || die "archctl repair falhou"
   write_status sshd 97 "subindo sshd"
-  sh "$MODDIR/bin/arch-sshd" start || warn "arch-sshd nao subiu"
+  sh "$MODDIR/bin/arch-sshd" start || die "arch-sshd nao subiu"
 
   write_status done 100 "ok" 0
   say "instalacao concluida (stage=done rc=0)"
