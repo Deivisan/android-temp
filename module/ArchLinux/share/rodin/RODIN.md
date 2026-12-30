@@ -10,7 +10,7 @@ Host: **Rodin** · usuário: **root** (HOME=/root) · ambiente: **Android com Ke
 - sshd do chroot: porta 2222, só chave. OpenCode Rodin (Rust LTS) em `~/.local/bin/opencode`.
 - `~/Projetos` existe (vazia): depois de `gh auth login`, clone os repositórios lá — `gh repo clone <repo> ~/Projetos/<nome>`.
 - Nenhuma chave ou credencial vem pré-carregada: o usuário configura provedores quando quiser.
-- Se aparecer "Você já usou as mensagens gratuitas de hoje" / `Free usage limit reached`, é o limite grátis do OpenCode Zen (chave pública compartilhada), não algo do aparelho: use `/connect` para conectar um provedor/API (OpenCode Go, Vercel AI Gateway, OpenRouter…) ou `/models` e escolha outro modelo grátis.
+- Se aparecer "Você já usou as mensagens gratuitas de hoje" / `Free usage limit reached`, é o limite grátis diário do gateway do OpenCode Zen (por conta, workspace e rede/IP; não é algo do aparelho nem chave sua): espere o horário mostrado, troque de rede (Wi-Fi ↔ dados móveis, sem VPN/proxy), abra `/new` ou use `/connect` para conectar um provedor/API (OpenCode Go, Vercel AI Gateway, OpenRouter…) ou `/models`.
 
 ## Como trabalhar
 - Responda em **PT-BR**, direto, sem enrolação e sem inventar sucesso: leu/rodou → diga o que viu; não testou → diga que não testou.

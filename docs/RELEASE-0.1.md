@@ -18,8 +18,8 @@ Arch Linux ARM em chroot universal no Android, com root. Módulo flasheável via
 | Arquivo | Tamanho | SHA256 |
 |---|---:|---|
 | `ArchLinux-app-v0.1.apk` | 9301441 | `fd09131127e7257d11f3f8dffc8b09c15b8c6a0510172ce433f699abcf76c65a` |
-| `ArchLinux-Lite-v0.1.zip` | 212798 | `e25d284beb697c4378ba7b01a123b938f8422e943d7862ea939c17d4a017b9c9` |
-| `ArchLinux-Full-v0.1.zip` | 1016467504 | `1b73034b821dbcb337f2b83252654d437d80099a6ffdd4299cfc7f2d48cee291` |
+| `ArchLinux-Lite-v0.1.zip` | 212876 | `47e6f69e0b2685b4dd035afdbe53ce6cb9739b5252518f2ee29fec705e135bae` |
+| `ArchLinux-Full-v0.1.zip` | 1016467639 | `20ee1714de07e909c82f191c87b155656911c60a6715ad51204bbe2911ab0347` |
 | `rootfs-archlinuxarm-rodin-20261230.tar.gz` | 971118704 | `ce75b8b5befb068c5a2afc2cedc8db154dfba970beb9659cfaf7ab00c72a743a` |
 | `termux-0.119.0-beta.3-arm64.apk` | 35738948 | `3bb969df2400d884ccb929b7d79cc76861f291c98942c401e12408d734a460f3` |
 | `termux-api-0.54.1.apk` | 8860469 | `9e94ee452f9483ac80bfce2556b54645255a3809455ca044dc98221003be452e` |
@@ -30,4 +30,4 @@ Arch Linux ARM em chroot universal no Android, com root. Módulo flasheável via
 
 ## Correções pós-issues
 
-- rootfs reprocessado (20261230): sem perfis legados nem hostname antigo; OpenCode configurado com modelo grátis padrão (`opencode/big-pickle`) e nota de `/connect` para limite gratuito do Zen; issues #5–#13 corrigidas.
+- rootfs reprocessado (20261230): sem perfis legados nem hostname antigo; OpenCode configurado com o modelo grátis `opencode/deepseek-v4.1-flash-free` e nota no RODIN.md para limite gratuito do Zen (rede/IP, `/connect`, `/new`); issues #5–#13 corrigidas.
