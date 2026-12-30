@@ -54,12 +54,12 @@ export ARCHCTL_HOST_ROOT="$T/host"
 export ARCHCTL_MOUNTINFO="$T/mountinfo"
 
 sh "$T/module/bin/archctl" mounts >"$T/archctl.out"
-[[ -f "$T/root/run/.devsan-mounts-ok" ]]
-grep -q '^version=3$' "$T/root/run/.devsan-mounts-ok"
+[[ -f "$T/root/run/.rodin-mounts-ok" ]]
+grep -q '^version=3$' "$T/root/run/.rodin-mounts-ok"
 for key in dev devpts proc sys run shm system apex linkerconfig sdcard vendor selinuxfs vendor-ddk binderfs; do
-  grep -q "^$key=1$" "$T/root/run/.devsan-mounts-ok"
+  grep -q "^$key=1$" "$T/root/run/.rodin-mounts-ok"
 done
-! grep -q '^tmp=' "$T/root/run/.devsan-mounts-ok"
+! grep -q '^tmp=' "$T/root/run/.rodin-mounts-ok"
 grep -q "size=256M.*$T/root/run" "$T/mount.log"
 grep -q "$T/root/dev/binderfs" "$T/mount.log"
 ! grep -Eq -- "(tmpfs|bind|rbind) $T/root/tmp( |$)" "$T/mount.log"
@@ -80,7 +80,7 @@ if sh "$T/module/bin/archctl" mounts >"$T/archctl.noop.out" 2>&1; then
   echo "FAIL: archctl aceitou mount rc=0 sem mountpoint" >&2
   exit 1
 fi
-[[ ! -e "$T/root/run/.devsan-mounts-ok" ]]
+[[ ! -e "$T/root/run/.rodin-mounts-ok" ]]
 grep -q '\[ FALHA \]' "$T/archctl.noop.out"
 
 if sh "$T/module/bin/archctl" doctor >"$T/doctor.fail" 2>&1; then echo "FAIL: tee ocultou rc do doctor"; exit 1; fi
@@ -94,7 +94,7 @@ sh "$T/module/bin/arch-enter" -c 'echo teste' >"$T/arch-enter.out"
 inner=$(cat "$ARCH_TEST_INNER_SEEN")
 [[ "$inner" == /tmp/.arch-cmd.* ]]
 [[ -z $(find "$T/root/tmp" -name '.arch-cmd.*' -print -quit) ]]
-grep -q '^vendor-ddk=1$' "$T/root/run/.devsan-mounts-ok"
+grep -q '^vendor-ddk=1$' "$T/root/run/.rodin-mounts-ok"
 
 sh "$T/module/bin/arch-enter" --mounts
 # Teste real de chroot em rootfs isolado: o guest precisa receber /tmp/... e

@@ -336,8 +336,8 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
     ) { granted -> reconnectWithRoot(context, manager, sessionId, granted) }
     Box(modifier.background(Color(0xFF0B0F14)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(22.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111A25))
-                .border(1.dp, Color(0xFF2A4055), RoundedCornerShape(16.dp)).padding(20.dp),
+            Modifier.padding(14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF111A25))
+                .border(1.dp, Color(0xFF2A4055), RoundedCornerShape(16.dp)).padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Sessão encerrada", color = TextColor, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -352,14 +352,14 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
                 color = Color(0xFFB7C8DC), fontSize = 12.5.sp, lineHeight = 18.sp
             )
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (rootProblem) {
                     Button(onClick = {
                         if (!openRootManager(context)) {
                             Toast.makeText(context, "Abra o gerenciador root manualmente (KernelSU, FinaSU, BakaSU…).", Toast.LENGTH_LONG).show()
                         }
-                    }) {
-                        Text("Abrir gerenciador root")
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Abrir gerenciador root", maxLines = 1, fontSize = 13.sp, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Button(onClick = {
@@ -373,8 +373,8 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
                         if (needPerm) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         else reconnectWithRoot(context, manager, sessionId, true)
                     }
-                }) {
-                    Text(if (rootProblem) "Reconectar" else "Nova sessão")
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (rootProblem) "Reconectar" else "Nova sessão", fontSize = 13.sp)
                 }
             }
         }
@@ -481,42 +481,52 @@ private fun openRootManager(context: Context): Boolean {
 
 @Composable
 private fun ExtraKeys(manager: SessionManager, modifiers: TerminalModifiers) {
-    Row(
-        Modifier.fillMaxWidth().height(42.dp).background(PanelColor)
-            .horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        ExtraKey("ESC") { manager.writeToFocused("") }
-        ExtraKey("TAB") { manager.writeToFocused("	") }
-        ExtraKey("CTRL", active = modifiers.ctrl) { modifiers.ctrl = !modifiers.ctrl }
-        ExtraKey("ALT", active = modifiers.alt) { modifiers.alt = !modifiers.alt }
-        ExtraKey("SHIFT", active = modifiers.shift) { modifiers.shift = !modifiers.shift }
-        ExtraKey("←") { manager.writeToFocused("[D") }
-        ExtraKey("↑") { manager.writeToFocused("[A") }
-        ExtraKey("↓") { manager.writeToFocused("[B") }
-        ExtraKey("→") { manager.writeToFocused("[C") }
-        ExtraKey("HOME") { manager.writeToFocused("[H") }
-        ExtraKey("END") { manager.writeToFocused("[F") }
-        ExtraKey("PGUP") { manager.writeToFocused("[5~") }
-        ExtraKey("PGDN") { manager.writeToFocused("[6~") }
-        ExtraKey("^C") { manager.writeToFocused("") }
-        ExtraKey("^D") { manager.writeToFocused("") }
-        ExtraKey("^Z") { manager.writeToFocused("") }
-        ExtraKey("|") { manager.writeToFocused("|") }
-        ExtraKey("~") { manager.writeToFocused("~") }
-        ExtraKey("/") { manager.writeToFocused("/") }
-        ExtraKey("-") { manager.writeToFocused("-") }
+    Column(Modifier.fillMaxWidth().background(PanelColor).padding(horizontal = 3.dp, vertical = 2.dp)) {
+        ExtraKeysRow {
+            ExtraKey("ESC") { manager.writeToFocused("") }
+            ExtraKey("TAB") { manager.writeToFocused("	") }
+            ExtraKey("CTRL", active = modifiers.ctrl) { modifiers.ctrl = !modifiers.ctrl }
+            ExtraKey("ALT", active = modifiers.alt) { modifiers.alt = !modifiers.alt }
+            ExtraKey("SHIFT", active = modifiers.shift) { modifiers.shift = !modifiers.shift }
+            ExtraKey("←") { manager.writeToFocused("[D") }
+            ExtraKey("↑") { manager.writeToFocused("[A") }
+            ExtraKey("↓") { manager.writeToFocused("[B") }
+            ExtraKey("→") { manager.writeToFocused("[C") }
+        }
+        Spacer(Modifier.height(2.dp))
+        ExtraKeysRow {
+            ExtraKey("HOME") { manager.writeToFocused("[H") }
+            ExtraKey("END") { manager.writeToFocused("[F") }
+            ExtraKey("PGUP") { manager.writeToFocused("[5~") }
+            ExtraKey("PGDN") { manager.writeToFocused("[6~") }
+            ExtraKey("^C") { manager.writeToFocused("") }
+            ExtraKey("^D") { manager.writeToFocused("") }
+            ExtraKey("^Z") { manager.writeToFocused("") }
+            ExtraKey("|") { manager.writeToFocused("|") }
+            ExtraKey("~") { manager.writeToFocused("~") }
+            ExtraKey("/") { manager.writeToFocused("/") }
+            ExtraKey("-") { manager.writeToFocused("-") }
+        }
     }
+}
+
+@Composable
+private fun ExtraKeysRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(34.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        content = content
+    )
 }
 
 @Composable
 private fun ExtraKey(label: String, active: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.height(32.dp).clip(RoundedCornerShape(7.dp))
+        Modifier.height(30.dp).clip(RoundedCornerShape(7.dp))
             .background(if (active) Color(0x441793D1) else Color(0xFF111A25))
             .border(1.dp, if (active) BrightAccent else Color(0xFF1E3448), RoundedCornerShape(7.dp))
-            .clickable(onClick = onClick).padding(horizontal = 10.dp),
+            .clickable(onClick = onClick).padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (active) BrightAccent else Color(0xFF9BB0C7), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)

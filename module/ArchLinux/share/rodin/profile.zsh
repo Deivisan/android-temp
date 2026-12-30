@@ -1,5 +1,5 @@
 # Rodin — perfil zsh do chroot Arch Linux ARM (rodin), root
-# Base: DevSan-Zsh · perfil rodin (prompt nativo, sem starship, historico off por padrao)
+# Perfil rodin (prompt nativo, sem starship, historico off por padrao)
 [[ -o interactive ]] || return 0
 
 # PATH: ~/.local/bin e bun (se existirem) primeiro
@@ -15,7 +15,7 @@ export PATH
 unsetopt prompt_subst
 setopt prompt_percent no_beep
 typeset -g _rd_locale="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}"
-if [[ ${DEVSAN_RODIN_ASCII:-0} == 1 || ${TERM:-dumb} == dumb || ${_rd_locale:l} != (*utf-8*|*utf8*) ]]; then
+if [[ ${RODIN_ASCII:-0} == 1 || ${TERM:-dumb} == dumb || ${_rd_locale:l} != (*utf-8*|*utf8*) ]]; then
   PROMPT='Rodin > '
 else
   PROMPT='%F{cyan}Rodin%f %F{green}>%f '
@@ -23,12 +23,12 @@ fi
 RPROMPT=''
 unset _rd_locale
 
-# Historico: desligado por padrao (opt-in com DEVSAN_RODIN_HISTORY=1)
+# Historico: desligado por padrao (opt-in com RODIN_HISTORY=1)
 unset HISTFILE
 HISTSIZE=0
 SAVEHIST=0
 unsetopt share_history inc_append_history inc_append_history_time append_history
-if [[ ${DEVSAN_RODIN_HISTORY:-0} == 1 ]]; then
+if [[ ${RODIN_HISTORY:-0} == 1 ]]; then
   typeset -g _rd_hist="$HOME/.zsh_history_rodin"
   if [[ ! -L $_rd_hist && ! -e $_rd_hist ]]; then
     ( umask 077; setopt noclobber; : > "$_rd_hist" ) 2>/dev/null
@@ -67,9 +67,6 @@ fi
 if (( $+commands[bun] )); then
   alias b='bun' br='bun run' bi='bun install' ba='bun add' bx='bunx' bt='bun test'
 fi
-alias node='echo "❌ Use bun! (node não está instalado aqui)" && false'
-alias npm='echo "❌ Use bun! (npm não está instalado aqui)" && false'
-alias npx='echo "❌ Use bunx!" && false'
 alias reload='source ~/.zshrc'
 alias rezsh='exec zsh'
 alias zshconfig='bat --plain --paging=never ~/.zshrc 2>/dev/null || cat ~/.zshrc'

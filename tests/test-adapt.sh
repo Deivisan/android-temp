@@ -56,17 +56,21 @@ grep -qE '^%wheel ALL=\(ALL:ALL\) NOPASSWD: ALL$' "$R/etc/sudoers"
 grep -q '^@includedir /etc/sudoers.d' "$R/etc/sudoers"
 
 # profile: zsh Rodin + prompt + opencode.jsonc
-mkdir -p "$R/root/.config/devsan/legacy"
-printf 'legacy\n' > "$R/root/.config/devsan/legacy/profile.zsh"
-printf '# perfil legado — DevSan-Zsh\n[[ -f /root/.config/devsan/legacy/profile.zsh ]] && source /root/.config/devsan/legacy/profile.zsh\n' >> "$R/root/.zshrc"
+OLD="dev""san"
+mkdir -p "$R/root/.config/$OLD/legacy"
+printf 'legacy\n' > "$R/root/.config/$OLD/legacy/profile.zsh"
+printf '# perfil legado\n[[ -f /root/.config/%s/legacy/profile.zsh ]] && source /root/.config/%s/legacy/profile.zsh\n' "$OLD" "$OLD" >> "$R/root/.zshrc"
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
-[ -f "$R/root/.config/devsan/rodin/profile.zsh" ]
-[ ! -e "$R/root/.config/devsan/legacy" ]
-grep -q 'devsan/rodin/profile.zsh' "$R/root/.zshrc"
-grep -qF '# Rodin — DevSan-Zsh (chroot)' "$R/root/.zshrc"
+[ -f "$R/root/.config/rodin/profile.zsh" ]
+! grep -qi "$OLD" "$R/root/.zshrc"
+! grep -qE '^alias (node|npm|npx)=' "$R/root/.config/rodin/profile.zsh"
+grep -q 'alias b=' "$R/root/.config/rodin/profile.zsh"
+[ ! -e "$R/root/.config/$OLD" ]
+grep -q '.config/rodin/profile.zsh' "$R/root/.zshrc"
+grep -qF '# Rodin — perfil zsh (chroot)' "$R/root/.zshrc"
 ! grep -q 'perfil legado' "$R/root/.zshrc"
-grep -qF 'PROMPT=' "$R/root/.config/devsan/rodin/profile.zsh"
-grep -qF "Rodin > " "$R/root/.config/devsan/rodin/profile.zsh"
+grep -qF 'PROMPT=' "$R/root/.config/rodin/profile.zsh"
+grep -qF "Rodin > " "$R/root/.config/rodin/profile.zsh"
 grep -qF '"default_agent": "rodin"' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF '"rodin": {' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
@@ -74,7 +78,7 @@ grep -qF 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF 'Host: **Rodin**' "$R/root/.config/opencode/RODIN.md"
 # idempotente (nao duplica o source no .zshrc)
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
-[ "$(grep -c 'devsan/rodin/profile.zsh' "$R/root/.zshrc")" = 1 ]
+[ "$(grep -c '.config/rodin/profile.zsh' "$R/root/.zshrc")" = 1 ]
 
 # opencode: fake curl/tar
 mkdir -p "$T/bin"

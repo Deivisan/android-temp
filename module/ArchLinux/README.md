@@ -67,7 +67,7 @@ Política canônica e idempotente, aplicada por `archctl`, `arch-enter`, pelo
 `/media/sdcard` e `/sdcard` não são mais criados como aliases. O caminho
 canônico do storage é `/mnt/sdcard`.
 
-Depois de cada reparo, o marker `/run/.devsan-mounts-ok` (versão 3) só é
+Depois de cada reparo, o marker `/run/.rodin-mounts-ok` (versão 3) só é
 gravado se **todos** os pontos da política estiverem montados. O fast path do
 Zsh revalida o boot ID, os mountpoints, os tmpfs e o `devpts` do topo antes de
 confiar no marker. `try_mount` relê o snapshot imediatamente após o mount:

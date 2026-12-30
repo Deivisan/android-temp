@@ -26,7 +26,7 @@ LOG=$MOD/log
 KSUD=${ARCHCTL_KSUD:-/data/adb/ksud}
 [ -x "$KSUD" ] || KSUD=/data/adb/ksu/bin/ksud
 [ -x "$KSUD" ] || KSUD=$(command -v ksud 2>/dev/null || echo /data/adb/ksud)
-MARKER=$R/run/.devsan-mounts-ok
+MARKER=$R/run/.rodin-mounts-ok
 umask 077
 TMPF=$(mktemp "${TMPDIR:-/data/local/tmp}/.archctl.XXXXXX" 2>/dev/null) || {
   echo "archctl: nao conseguiu criar arquivo temporario" >&2
@@ -109,7 +109,7 @@ write_mount_marker() {
   local boot tmp
   [ -d "$R/run" ] || return 1
   boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || boot=unknown
-  tmp=$(mktemp "$R/run/.devsan-mounts-ok.XXXXXX" 2>/dev/null) || return 1
+  tmp=$(mktemp "$R/run/.rodin-mounts-ok.XXXXXX" 2>/dev/null) || return 1
   MARKTMP=$tmp
   {
     printf 'version=3\nboot_id=%s\n' "$boot"
@@ -345,7 +345,7 @@ heal_webroot() {
 sync_profile() {
   [ -d "$R/usr" ] && [ -f "$MOD/bin/adapt" ] || return 0
   if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "Rodin" ] \
-    && grep -q 'devsan/rodin/profile.zsh' "$R/root/.zshrc" 2>/dev/null \
+    && grep -q '.config/rodin/profile.zsh' "$R/root/.zshrc" 2>/dev/null \
     && [ -f "$R/root/.config/opencode/RODIN.md" ]; then
     return 0
   fi

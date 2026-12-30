@@ -8,7 +8,7 @@
 #            (DisableSandboxFilesystem; sem CheckSpace)
 # packages : garante zsh openssh git sudo curl (pacman-key + pacman -Syu) se faltarem
 # user     : root sem senha, hostname Rodin, ~/Projetos, .gitconfig
-# profile  : zsh Rodin (DevSan-Zsh rodin) + prompt RODIN.md + opencode.jsonc
+# profile  : zsh Rodin + prompt RODIN.md + opencode.jsonc
 # ssh      : drop-in sshd 10-rodin.conf (Port 2222, so chave) + host keys
 # opencode : OpenCode Rodin (Rust LTS) em ~/.local/bin/OpenCode-Rodin + symlink opencode
 
@@ -281,13 +281,11 @@ do_user() {
 do_profile() {
   rc=0
   SHARE="$MOD/share/rodin"
-  # Remove perfis antigos do DevSan (qualquer nome que nao seja o atual).
-  for _p in "$R"/root/.config/devsan/*; do
-    [ -d "$_p" ] || continue
-    [ "${_p##*/}" = rodin ] || rm -rf -- "$_p" 2>/dev/null
-  done
-  mkdir -p "$R/root/.config/devsan/rodin" "$R/root/.config/opencode" 2>/dev/null
-  P=$R/root/.config/devsan/rodin/profile.zsh
+  # Remove perfis antigos (legado) e instala o perfil Rodin atual.
+  _legacy=$(printf 'dev''san')
+  [ -d "$R/root/.config/$_legacy" ] && rm -rf -- "$R/root/.config/$_legacy" 2>/dev/null
+  mkdir -p "$R/root/.config/rodin" "$R/root/.config/opencode" 2>/dev/null
+  P=$R/root/.config/rodin/profile.zsh
   if [ ! -f "$SHARE/profile.zsh" ]; then
     fail "share/rodin/profile.zsh ausente em $SHARE"; rc=1
   elif cmp -s "$SHARE/profile.zsh" "$P" 2>/dev/null; then
@@ -298,18 +296,18 @@ do_profile() {
     fail "nao consegui instalar o profile zsh"; rc=1
   fi
   Z=$R/root/.zshrc
-  # Mantem uma unica entrada do perfil Rodin, removendo tambem fontes antigas.
+  # Mantem uma unica entrada do perfil Rodin, removendo fontes antigas.
   if [ -f "$Z" ]; then
     _tmp="$Z.adapt.$$"
-    grep -vE 'devsan/.*profile\.zsh|^#[[:space:]].*DevSan-Zsh' "$Z" > "$_tmp" 2>/dev/null || :
+    grep -vE "($_legacy|rodin)/.*profile\.zsh|^#[[:space:]]*(.*$_legacy|Rodin .*perfil zsh)" "$Z" > "$_tmp" 2>/dev/null || :
     if [ -f "$_tmp" ]; then mv -f "$_tmp" "$Z" 2>/dev/null || { rm -f "$_tmp"; fail "nao reescrevi ~/.zshrc"; rc=1; }; else
       fail "nao preparei ~/.zshrc"; rc=1
     fi
   fi
   {
     [ -s "$Z" ] && printf '\n'
-    printf '# Rodin — DevSan-Zsh (chroot)\n'
-    printf '[[ -f /root/.config/devsan/rodin/profile.zsh ]] && source /root/.config/devsan/rodin/profile.zsh\n'
+    printf '# Rodin — perfil zsh (chroot)\n'
+    printf '[[ -f /root/.config/rodin/profile.zsh ]] && source /root/.config/rodin/profile.zsh\n'
   } >> "$Z" 2>/dev/null && ok "~/.zshrc carrega o profile Rodin" || { fail "nao consegui escrever ~/.zshrc"; rc=1; }
   if [ -f "$SHARE/RODIN.md" ] && cp "$SHARE/RODIN.md" "$R/root/.config/opencode/RODIN.md" 2>/dev/null; then
     ok "prompt do OpenCode (RODIN.md)"

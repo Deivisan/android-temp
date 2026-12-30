@@ -469,6 +469,7 @@
     if (step < 0) step = 0;
     var pct = st && st.pct !== undefined ? Number(st.pct) : (running ? Number((s && s.pct) || 0) : (installed ? 100 : 0));
     if (isNaN(pct)) pct = 0;
+    if (state === 'done' || (installed && !running && !failed)) pct = 100;
     if (pct > 0) instLast.pct = pct; else if (failed) pct = instLast.pct;
     pct = Math.max(0, Math.min(100, pct));
     var card = $('#install-card');

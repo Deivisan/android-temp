@@ -23,7 +23,7 @@ printf '\nOFFLINE=1\n' >> "$d/mod/config.env"
 sed -i -e 's|^updateJson=.*|updateJson=https://raw.githubusercontent.com/Deivisan/android-temp/main/update-full.json|' -e 's|^version=.*|version=0.1-full|' \
   -e 's|^versionCode=.*|versionCode=1|' \
   -e 's|^name=.*|name=Arch Linux (Full offline 0.1)|' \
-  -e 's|^description=.*|description=Rodin Linux - Arch Linux ARM offline em chroot no Android. Modulo KernelSU/derivados (flasheavel). WebUI, sem depender do Termux. Reinicie e abra a WebUI. Nao e ZIP de recovery.|' "$d/mod/module.prop"
+  -e 's|^description=.*|description=Arch Linux ARM offline em chroot no Android com root. Modulo KernelSU/derivados. Instala sem internet. Nao e ZIP de recovery.|' "$d/mod/module.prop"
 (cd "$d/mod" && zip -0qr "$d/full.zip" .)
 bash tests/check-full.sh "$d/full.zip" "$d/lite.zip"
 mv "$d/lite.zip" out/ArchLinux-Lite-v0.1.zip

@@ -14,7 +14,7 @@ HOST=${HOST%/}
 MOUNTINFO=${ARCH_MOUNTINFO:-/proc/self/mountinfo}
 MOD=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
 [ -n "$MOD" ] || MOD=/data/adb/modules/ArchLinux
-MARKER=$R/run/.devsan-mounts-ok
+MARKER=$R/run/.rodin-mounts-ok
 umask 077
 
 if [ ! -d "$R/usr" ]; then
@@ -110,7 +110,7 @@ try_overlay() { # rotulo ponto origem
 write_mount_marker() {
   local boot tmp
   boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || boot=unknown
-  tmp=$(mktemp "$R/run/.devsan-mounts-ok.XXXXXX" 2>/dev/null) || return 1
+  tmp=$(mktemp "$R/run/.rodin-mounts-ok.XXXXXX" 2>/dev/null) || return 1
   {
     printf 'version=3\nboot_id=%s\n' "$boot"
     mount_policy | while IFS='=' read -r key pt; do

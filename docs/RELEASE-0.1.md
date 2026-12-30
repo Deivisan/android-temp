@@ -17,9 +17,9 @@ Arch Linux ARM em chroot universal no Android, com root. Módulo flasheável via
 
 | Arquivo | Tamanho | SHA256 |
 |---|---:|---|
-| `ArchLinux-app-v0.1.apk` | 9285057 | `b42eb4134b0ed5c7388b352f35f59f231d86bddfa48cd2ad047a5389a2aee4a6` |
-| `ArchLinux-Lite-v0.1.zip` | 131012 | `2c8268ae749e94748b2c8744d4769f9e787da1dc5a2fc7c547229493cfc3e815` |
-| `ArchLinux-Full-v0.1.zip` | 1000173910 | `9fd8cd49e971f7b360d7f5898955641c872968916c549dc7587f186ad6601a1b` |
+| `ArchLinux-app-v0.1.apk` | 9301441 | `fd09131127e7257d11f3f8dffc8b09c15b8c6a0510172ce433f699abcf76c65a` |
+| `ArchLinux-Lite-v0.1.zip` | 212176 | `8776eac13fdf31e4a812d0f8263182d1082d39a139d50262d49c9174a5945716` |
+| `ArchLinux-Full-v0.1.zip` | 1000269173 | `78fe36413a127087db3dfcc62816231329528bd6c83e3f4e2c49271d0590e0cb` |
 | `rootfs-archlinuxarm-rodin-20261229.tar.gz` | 954921916 | `77a9c9a2170b10d67aa223a6e645d023497995ae857d390d287284da076c0723` |
 | `termux-0.119.0-beta.3-arm64.apk` | 35738948 | `3bb969df2400d884ccb929b7d79cc76861f291c98942c401e12408d734a460f3` |
 | `termux-api-0.54.1.apk` | 8860469 | `9e94ee452f9483ac80bfce2556b54645255a3809455ca044dc98221003be452e` |

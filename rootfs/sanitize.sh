@@ -18,8 +18,8 @@ done
 rm -f "$R"/root/.*history "$R"/home/*/.*history 2>/dev/null
 
 # config/credenciais/dados do opencode nas homes (mantem ~/.local/bin/OpenCode-Rodin e o symlink)
-rm -rf "$R"/home/*/.local/share/opencode "$R"/home/*/.config/opencode "$R"/home/*/.cache/opencode 2>/dev/null
-rm -rf "$R"/root/.local/share/opencode "$R"/root/.config/opencode "$R"/root/.cache/opencode 2>/dev/null
+rm -rf "$R"/home/*/.local/share/opencode "$R"/home/*/.local/state/opencode "$R"/home/*/.config/opencode "$R"/home/*/.cache/opencode 2>/dev/null
+rm -rf "$R"/root/.local/share/opencode "$R"/root/.local/state/opencode "$R"/root/.config/opencode "$R"/root/.cache/opencode 2>/dev/null
 
 # cache do pacman
 rm -rf "$R"/var/cache/pacman/pkg/* 2>/dev/null
