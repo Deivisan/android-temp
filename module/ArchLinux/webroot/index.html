@@ -239,10 +239,18 @@
   /* ---------- OpenBot (openbotctl do modulo OpenBot: impl dinamica) ---------- */
   var MODOPEN = '/data/adb/modules/OpenBot';
   async function openbotStatus() {
-    var r = await exec("sh " + MODOPEN + "/bin/openbotctl status --json", 12000);
+    var r = await exec("test -f " + MODOPEN + "/bin/openbotctl || exit 44; sh " + MODOPEN + "/bin/openbotctl status --json", 12000);
     var s = null;
     try { s = JSON.parse((r.stdout || '').trim()); } catch (e) {}
-    var on = !!(s && s.running === '1');
+    var valid = !r.errno && s && [0,1,'0','1',true,false].includes(s.running);
+    $('#ob-btn').disabled = !valid;
+    if (!valid) {
+      $('#ob-dot').className = 'dot';
+      $('#ob-state').textContent = r.errno === 44 ? 'não instalado' : 'indisponível';
+      $('#ob-btn').textContent = '—';
+      return null;
+    }
+    var on = Number(s.running) === 1;
     $('#ob-dot').className = 'dot ' + (on ? 'on' : 'bad');
     $('#ob-state').textContent = on ? (s.host_impl || 'online') : 'offline';
     $('#ob-btn').textContent = on ? 'desligar' : 'ligar';
@@ -251,8 +259,10 @@
   $('#ob-btn').addEventListener('click', async function () {
     var btn = $('#ob-btn'); btn.disabled = true; btn.textContent = '…';
     var on = await openbotStatus();
-    await exec("sh " + MODOPEN + "/bin/openbotctl " + (on ? 'off' : 'on'), 30000);
-    btn.disabled = false;
+    if (on === null) return;
+    btn.disabled = true;
+    var result = await exec("sh " + MODOPEN + "/bin/openbotctl " + (on ? 'off' : 'on'), 30000);
+    if (result.errno) toast('OpenBot: falha ao mudar estado', 'bad');
     setTimeout(openbotStatus, 2500);
   });
 

@@ -46,4 +46,13 @@ new Function("window","document","setTimeout","clearTimeout","setInterval",sourc
 await handlers["#btn-termuxclick"]();
 assert(calls.filter(c=>c.includes("arch-install") && c.includes(" termux")).length===1, "Termux deve executar uma vez");
 assert(el("#toast").className.includes("bad"), "Termux deve exibir rc de erro, não status anterior");
+await handlers["#ob-btnclick"]();
+assert(el("#ob-btn").disabled && !calls.some(c=>c.endsWith("openbotctl on")), "OpenBot ausente não pode oferecer ligar");
+win.ksu.exec = (cmd,opts,cb) => {
+  calls.push(cmd);
+  win[cb](cmd.endsWith("openbotctl on") ? 1 : 0, '{"running":"0"}', "");
+};
+await handlers["#ob-btnclick"]();
+assert(calls.filter(c=>c.endsWith("openbotctl on")).length===1, "OpenBot instalado: executar uma vez");
+assert(el("#toast").textContent.includes("OpenBot: falha"), "OpenBot deve exibir falha");
 console.log("PASS: webui v1.4.1 (1 script inline, ids do instalador, JS valido) + service.sh guarda");
