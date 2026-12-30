@@ -1,34 +1,35 @@
-# Arch Linux ARM (chroot) — POCO X7 Pro (`rodin`) · **Kazuma**
+# Rodin Linux — Arch Linux ARM em chroot no Android
 
-Módulo KernelSU Next + instaladores de PC que deixam o POCO X7 Pro (`rodin`, Android 17)
-com um **Arch Linux ARM em chroot** (`/data/arch`) pronto para usar — sem PC depois de
-instalado, sem tocar em partição de sistema, boot ou bootloader.
+Módulo KernelSU Next + instaladores de PC para deixar um aparelho Android arm64 com um
+**Arch Linux ARM em chroot** (`/data/arch`) pronto para usar — sem PC depois de
+instalado, sem tocar em partição de sistema, boot ou bootloader. Testado no POCO X7 Pro
+(`rodin`, Android 17); o perfil e a WebUI são universais.
 
-**O que vem no chroot:** root (único usuário, sem senha), hostname **KAZUMA**, zsh do
-DevSan-Zsh (prompt `▲ KAZUMA › … ❯`, aliases `atualizar`, `projetos`/`pj`, `oc`, `ssh`,
+**O que vem no chroot:** root (único usuário, sem senha), hostname **Rodin**, zsh do
+DevSan-Zsh (prompt `Rodin >`, aliases `atualizar`, `projetos`/`pj`, `oc`, `ssh`,
 `c`, `ff`, `s`, `ll`), `eza bat fd fzf zoxide ripgrep`, git/gh/curl/openssh, **OpenCode
-Rodin** (Rust LTS) em `~/.local/bin/opencode` com `opencode.jsonc` (agente **kazuma**
-principal, modelo free `opencode/deepseek-v4.1-flash-free`, prompt `KAZUMA.md`) e a pasta
+Rodin** (Rust LTS) em `~/.local/bin/opencode` com `opencode.jsonc` (agente **Rodin**
+principal, modelo free `opencode/deepseek-v4.1-flash-free`, prompt `RODIN.md`) e a pasta
 `~/Projetos` (vazia: clone com `gh` depois de `gh auth login`). Nenhuma chave ou
 credencial vem embutida.
 
 ## Requisitos
 
-- POCO X7 Pro (`rodin`), Android 17, **KernelSU Next** (root via `su`).
+- Android arm64 (testado em POCO X7 Pro / `rodin`, Android 17), **KernelSU Next** (root via `su`).
 - Gerenciador: **KernelSU Next** (testado) ou **BakaSU** — o `ksud` é achado em
   `/data/adb/ksud` ou `/data/adb/ksu/bin/ksud`.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## RC4 — Arch sem Termux
+## RC5 — Rodin Linux universal, sem Termux
 
 Na branch `feat/rodin-full`, gere os ZIPs com `bash scripts/build-full.sh` (requer os payloads da Full em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
 
 1. No Android, instale o ZIP Lite (online) ou Full (offline) pelo KernelSU e reinicie.
-2. Abra a WebUI → **Instalar Arch**. Se já houver um Arch, use **Reparar Arch**.
+2. Abra a WebUI → **Instalar Arch**. O painel mostra as etapas animadas, o progresso e o log ao vivo; se falhar, mostra o diagnóstico copiável.
 3. Toque em **Usar console**, digite `id -u` e toque em **Rodar**. A resposta esperada é `0`. São comandos individuais como root, não um terminal interativo. Para sessões persistentes, configure uma chave SSH e conecte pela porta 2222.
 
-O fluxo padrão não instala APKs. A Full ainda inclui o APK base para uso opcional. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
+**Marca universal:** hostname `Rodin`, prompt zsh `Rodin >`, agente OpenCode `Rodin` (`RODIN.md`) e sem dependências de módulos externos. Ao atualizar um Arch antigo, o reparo migra o perfil automaticamente. O fluxo padrão não instala APKs. A Full ainda inclui o APK base para uso opcional. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
 
 ## Versão estável 1.4.1 — instalar pelo módulo (WebUI do KernelSU — **sem PC**)
 
@@ -153,7 +154,7 @@ Nesta branch, `pc/install.sh` instala o módulo, configura o Arch e a chave SSH.
 
 ```
 module/ArchLinux/     módulo KSU v1.4.1 (archctl, arch-enter, arch-install, adapt,
-                      share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}, webroot/index.html)
+                      share/rodin/{profile.zsh,RODIN.md,opencode.jsonc}, webroot/index.html)
 pc/                   install.sh/uninstall.sh/verify.sh/preflight.sh (Linux) + install.ps1/.bat (Windows)
 rootfs/               sanitize.sh + build-rootfs.sh (geram o rootfs adaptado no aparelho)
 scripts/              build-release.sh (monta os zips do release)

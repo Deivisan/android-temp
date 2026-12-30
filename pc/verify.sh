@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify.sh — criterios de aceite do Arch/Kazuma no rodin via adb (exit 0 = tudo verde)
+# verify.sh — criterios de aceite do Arch/Rodin no rodin via adb (exit 0 = tudo verde)
 # uso: verify.sh [--serial SERIAL] [--health] [--with-termux]
 set -euo pipefail
 SERIAL=""; HEALTH=0; WITH_TERMUX=0
@@ -36,7 +36,7 @@ out=$(sh_su '/data/adb/arch-enter -c "id"' || true)
 case "$out" in *uid=0*) ok "arch-enter: uid=0 dentro do chroot";; *) fail "arch-enter: saiu '$out'";; esac
 
 out=$(sh_su '/data/adb/arch-enter -c "hostname"' || true)
-case "$out" in *KAZUMA*) ok "hostname KAZUMA no chroot";; *) fail "hostname no chroot: '$out'";; esac
+case "$out" in *Rodin*) ok "hostname Rodin no chroot";; *) fail "hostname no chroot: '$out'";; esac
 
 if [ "$HEALTH" = 1 ]; then
   echo "  [ info ] saude atual; historico do instalador nao avaliado"

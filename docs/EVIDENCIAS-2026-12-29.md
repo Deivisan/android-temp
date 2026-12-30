@@ -5,7 +5,7 @@
 - **Ciclo A (PC Linux, release)** — `install.sh` do `pc-installer-v1.4.0.zip`:
   `arch-install.status` `stage=done rc=0`; `archctl doctor` → `ok=26 falhas=0`
   (depois `ok=31 falhas=0`); 18/18 mounts; sshd porta 2222; aceite uid 0 / hostname
-  KAZUMA / `/tmp` no disco / `opencode` / `cmd package` pelo env Android; SSH
+  Rodin / `/tmp` no disco / `opencode` / `cmd package` pelo env Android; SSH
   `root@IP` com zsh.
 - **Módulo v1.4.0 atualizado** em `/data/adb/modules/ArchLinux` (push direto das
   correções): sem reaplicar sepolicy em runtime; `ksud` descoberto em
@@ -15,7 +15,7 @@
   - bootstrap error 403 (files criado como root) → corrigido com
     `chown -R uid:gid /data/data/com.termux/files` no `arch-install termux`;
   - abrir o Termux com grant do popup → `zsh -l` root rodando com
-    `/proc/<pid>/root -> /data/arch`, hostname KAZUMA, `OpenCode-Rodin` presente.
+    `/proc/<pid>/root -> /data/arch`, hostname Rodin, `OpenCode-Rodin` presente.
 - **Correções de código aplicadas e testadas offline** (todos os testes PASS):
   - `fix(policy)` nunca reaplicar sepolicy em runtime (bug SUSFS v2.4.0 /
     KernelSU-Next #1735 / MR 28); `ksud` em KSU Next + BakaSU.
@@ -32,7 +32,7 @@
   iniciada em 29/12 18:47 (resultado não coletado: USB/adb caiu — pendente conferir
   `status` quando o aparelho reconectar).
 
-## Preparado para o agente de IA (primeiro tester externo: Kazuma, ColorOS 17)
+## Preparado para o agente de IA (primeiro tester externo: Rodin, ColorOS 17)
 
 - `AGENTS.md` (raiz): playbook completo — regras de ouro (não formatar/não apagar,
   nunca `ksud profile set` JSON, nunca sepolicy runtime, reboot só com OK), pré-requisitos,
@@ -65,7 +65,7 @@
 - Ciclo D (reboot para validar post-fs-data/service/sshd) — precisa de OK do Deivi.
 - Ciclo E (`uninstall.sh` sem purge + reinstalar módulo) — não executado.
 - `pc/preflight.sh` contra aparelho real: ainda não rodado (adb caiu; testado só offline).
-- Reboot/WebUI no aparelho do Kazuma (ColorOS 17) — a confirmar pelo tester.
+- Reboot/WebUI no aparelho do Rodin (ColorOS 17) — a confirmar pelo tester.
 
 
 ## Incidente 19:43-19:53 (causa raiz: extracao --force sobre bind mounts do chroot)
@@ -87,7 +87,7 @@
 - **Recuperacao**: reboot as 19:53 restaurou /data (771 system:system), /apex (755),
   /linkerconfig (755), /storage/emulated/0 (2770); init reaplicou perms. Modulo subiu:
   boot.log 18/18 montagens, sshd pid 5277 na 2222, `archctl doctor` ok=31 falhas=0,
-  system_server/zygote/ssh/arch-enter KAZUMA ok.
+  system_server/zygote/ssh/arch-enter Rodin ok.
 - `ksud module install` do zip corrigido (module.prop na raiz) validado de novo: "Module
   installed successfully!" (fica em `/data/adb/modules_update/ArchLinux`, aplica no boot;
   o anterior falhou porque /data estava 700 root no momento).

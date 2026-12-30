@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# archctl — controle do chroot Arch Linux ARM (rodin / POCO X7 Pro)
+# archctl — controle do chroot Rodin Linux (Arch Linux ARM no Android)
 #
 #   archctl status [--json]   estado do chroot (alimenta a WebUI)
 #   archctl doctor            diagnostico completo (nao altera nada)
@@ -342,6 +342,19 @@ heal_webroot() {
   sec_end
 }
 
+sync_profile() {
+  [ -d "$R/usr" ] && [ -f "$MOD/bin/adapt" ] || return 0
+  if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "Rodin" ] \
+    && grep -q 'devsan/rodin/profile.zsh' "$R/root/.zshrc" 2>/dev/null \
+    && [ -f "$R/root/.config/opencode/RODIN.md" ]; then
+    return 0
+  fi
+  sec_begin "perfil Rodin"
+  ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$MOD/config.env" sh "$MOD/bin/adapt" files || warn "nao consegui atualizar arquivos base do perfil"
+  ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$MOD/config.env" sh "$MOD/bin/adapt" profile || warn "nao consegui atualizar o perfil Rodin"
+  sec_end
+}
+
 do_repair() {
   T0=$(now_ms)
   line "repair iniciado (modulo $MOD)"
@@ -351,6 +364,7 @@ do_repair() {
   # quebrar selinux_android_setcontext de todos os apps (setcon Invalid argument).
   do_ttyfix
   do_files
+  sync_profile
   heal_webroot
   sec_begin "resultado"
   do_status

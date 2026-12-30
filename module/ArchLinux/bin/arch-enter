@@ -217,10 +217,10 @@ if [ ! -e "$R/etc/localtime" ] && [ -f "$R/usr/share/zoneinfo/America/Bahia" ]; 
 fi
 
 # ---------------- entrada ----------------
-# UTS namespace para o hostname ser KAZUMA dentro do chroot (se o kernel permitir)
+# UTS namespace para o hostname ser Rodin dentro do chroot (se o kernel permitir)
 _uz() {
   if unshare -u true 2>/dev/null; then
-    unshare -u sh -c 'hostname KAZUMA 2>/dev/null; exec "$@"' kazuma "$@"
+    unshare -u sh -c 'hostname Rodin 2>/dev/null; exec "$@"' rodin "$@"
     return $?
   fi
   "$@"

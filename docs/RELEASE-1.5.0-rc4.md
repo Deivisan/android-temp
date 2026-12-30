@@ -5,7 +5,7 @@ Candidata local; não altera a versão estável.
 
 - Lite: instalação online limpa pela WebUI **na RC3**, seguida de atualização pelo ksud e reboot na RC4. Sem autorização de root do Termux e com o app parado, `uname -m` na WebUI → `aarch64` (460 ms); SSH por chave e `pc/verify.sh` passaram.
 - Full RC4: removidos módulo e apps, reboot, confirmada ausência de mounts nos namespaces do init e do shell, árvore anterior movida para backup. Sem `/data/arch`, sem cache de rootfs no caminho de instalação e sem Termux/API/Styling. Wi-Fi e dados móveis desligados, rotas externas IPv4 e IPv6 indisponíveis. ZIP instalado por `ksud module install`, reboot, WebUI → Instalar Arch. `idle` → extração → reparo → `done`, 100%, rc=0, 17/17, SELinux Enforcing. `pc/verify.sh` passou ainda sem rede.
-- Após restaurar Wi-Fi e adicionar a chave pública do PC: WebUI `id -u` → 0 (478 ms); SSH 2222 com chave do host conferida por USB → root, KAZUMA, aarch64, zsh, OpenCode Rodin Rs v2.5.1-rodin.4+5f1a3ac. Nenhum APK necessário.
+- Após restaurar Wi-Fi e adicionar a chave pública do PC: WebUI `id -u` → 0 (478 ms); SSH 2222 com chave do host conferida por USB → root, Rodin, aarch64, zsh, OpenCode Rodin Rs v2.5.1-rodin.4+5f1a3ac. Nenhum APK necessário.
 - Testes locais: scripts test-*.sh, WebUI com Bun, mounts privilegiados e check-full. PowerShell só estático. Não testado em ColorOS, BakaSU ou recovery.
 
 ## Limites e próximos passos

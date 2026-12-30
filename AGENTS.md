@@ -1,10 +1,11 @@
-# AGENTS.md — instalar/consertar o Arch Linux ARM (Kazuma) no rodin por agente de IA
+# AGENTS.md — instalar/consertar o Rodin Linux (Arch Linux ARM em chroot) por agente de IA
 
 Este repositório é auto-suficiente para um agente de IA (OpenCode, Claude Code, Codex…)
-instalar **do zero** o chroot Arch Linux ARM no **POCO X7 Pro (`rodin`)** com o PC
-conectado por USB (`adb`), partindo de um aparelho com **root (KernelSU Next/BakaSU) e
-Termux já instalados**. Tudo que foi medido está aqui: comandos, critérios de aceite e a
-tabela de erros com a correção.
+instalar **do zero** o chroot Arch Linux ARM em um aparelho Android arm64 (testado no
+**POCO X7 Pro / `rodin`**) com o PC conectado por USB (`adb`), partindo de um aparelho
+com **root (KernelSU Next/BakaSU)**. O Termux é opcional — o fluxo padrão usa a WebUI.
+Tudo que foi medido está aqui: comandos, critérios de aceite e a tabela de erros com a
+correção.
 
 ## Regras de ouro (não violar)
 
@@ -20,7 +21,7 @@ tabela de erros com a correção.
   `pm uninstall`. O caminho normal **não apaga nada**: só cria `/data/arch` (~2 GB), o
   módulo em `/data/adb/modules/ArchLinux` e troca o login shell do Termux (com backup em
   `~/.termux/shell.bak` se já existia um shell custom). Reboot só com OK explícito do dono.
-- **Este pacote será testado primeiro no aparelho do Kazuma (ColorOS 17)**: se
+- **Este pacote será testado primeiro no aparelho do Rodin (ColorOS 17)**: se
   `getprop ro.build.version.release` não for 17 ou o device não for `rodin`, relate os
   avisos do preflight e siga só com o que é reversível (nada de purge/reboot).
 - **Nunca** `ksud sepolicy apply` em runtime: com SUSFS v2.4.0 (KernelSU-Next #1735 /
@@ -131,7 +132,7 @@ adb -s $S shell 'su -c "/data/adb/arch-enter -c id"'
 - Wrapper: chama `/system/bin/su -c /data/adb/arch-enter` (caminho absoluto — não depende
   do stub `$PREFIX/bin/su` do Termux) e responde `-c` delegando ao sh do Termux.
 - Ao abrir o Termux pela primeira vez depois disso, conceda o root no **popup** do
-  KernelSU (**Permitir**); ele passa a abrir direto no `zsh` do chroot (`▲ KAZUMA › … ❯`).
+  KernelSU (**Permitir**); ele passa a abrir direto no `zsh` do chroot (`Rodin >`).
 
 **Segurança de montagem do chroot:** o `/data` do Android **não é mais exposto** no
 chroot (era bind rw de `/mnt/data-android`; um `--force` extraindo por cima mudou perms
@@ -143,7 +144,7 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 
 - `su -c id` → `uid=0`.
 - `archctl doctor` → `VEREDITO: tudo certo`, `falhas=0`.
-- `arch-enter -c id` → `uid=0(root)`, hostname `KAZUMA`.
+- `arch-enter -c id` → `uid=0(root)`, hostname `Rodin`.
 - `/data/local/tmp/arch-install.status` → `stage=done`, `rc=0`.
 - `/data/arch/usr/bin/zsh`, `/root/.local/bin/OpenCode-Rodin` e symlink `opencode` existem.
 - Wrapper do Termux: arquivo regular (não symlink), modo `2755`, contém `arch-enter`;
@@ -225,7 +226,7 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 ## Estrutura
 
 `module/ArchLinux/` (módulo KSU: `arch-install`, `archctl`, `arch-enter`, `arch-sshd`,
-`adapt`, WebUI em `webroot/`, `share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}`),
+`adapt`, WebUI em `webroot/`, `share/rodin/{profile.zsh,RODIN.md,opencode.jsonc}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
 `scripts/build-release.sh`, `tests/`, `docs/`. Release canônico: `Deivisan/android-temp`
 tag `v1.4.1` (ZIPs do módulo e instalador; rootfs e APKs permanecem na v1.4.0).

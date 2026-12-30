@@ -30,8 +30,8 @@ grep -q '^DisableSandboxFilesystem$' "$R/etc/pacman.conf"
 grep -q '^#CheckSpace$' "$R/etc/pacman.conf"
 ! grep -q '^CheckSpace$' "$R/etc/pacman.conf"
 grep -q localhost "$R/etc/hosts"
-[ "$(cat "$R/etc/hostname")" = KAZUMA ]
-grep -qE '^127\.0\.1\.1[[:space:]]+KAZUMA$' "$R/etc/hosts"
+[ "$(cat "$R/etc/hostname")" = Rodin ]
+grep -qE '^127\.0\.1\.1[[:space:]]+Rodin$' "$R/etc/hosts"
 [ "$(readlink "$R/etc/localtime")" = /usr/share/zoneinfo/America/Bahia ]
 grep -q '/usr/bin/tty 2>/dev/null' "$R/etc/profile.d/gpm.sh"
 grep -q "source /etc/profile' 2>/dev/null" "$R/etc/zsh/zprofile"
@@ -50,17 +50,26 @@ awk -F: '$1=="root" && $2=="" {f=1} END{exit(f?0:1)}' "$R/etc/shadow"
 grep -q 'defaultBranch = main' "$R/root/.gitconfig"
 awk -F: '$1=="root" && $7=="/usr/bin/zsh" {f=1} END{exit(f?0:1)}' "$R/etc/passwd"
 
-# profile: zsh Kazuma + prompt + opencode.jsonc
+# profile: zsh Rodin + prompt + opencode.jsonc
+mkdir -p "$R/root/.config/devsan/legacy"
+printf 'legacy\n' > "$R/root/.config/devsan/legacy/profile.zsh"
+printf '# perfil legado — DevSan-Zsh\n[[ -f /root/.config/devsan/legacy/profile.zsh ]] && source /root/.config/devsan/legacy/profile.zsh\n' >> "$R/root/.zshrc"
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
-[ -f "$R/root/.config/devsan/kazuma/profile.zsh" ]
-grep -q 'devsan/kazuma/profile.zsh' "$R/root/.zshrc"
-grep -q 'KAZUMA' "$R/root/.config/devsan/kazuma/profile.zsh"
-grep -q 'default_agent' "$R/root/.config/opencode/opencode.jsonc"
-grep -q 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
-[ -f "$R/root/.config/opencode/KAZUMA.md" ]
+[ -f "$R/root/.config/devsan/rodin/profile.zsh" ]
+[ ! -e "$R/root/.config/devsan/legacy" ]
+grep -q 'devsan/rodin/profile.zsh' "$R/root/.zshrc"
+grep -qF '# Rodin — DevSan-Zsh (chroot)' "$R/root/.zshrc"
+! grep -q 'perfil legado' "$R/root/.zshrc"
+grep -qF 'PROMPT=' "$R/root/.config/devsan/rodin/profile.zsh"
+grep -qF "Rodin > " "$R/root/.config/devsan/rodin/profile.zsh"
+grep -qF '"default_agent": "rodin"' "$R/root/.config/opencode/opencode.jsonc"
+grep -qF '"rodin": {' "$R/root/.config/opencode/opencode.jsonc"
+grep -qF 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
+[ -f "$R/root/.config/opencode/RODIN.md" ]
+grep -qF 'Host: **Rodin**' "$R/root/.config/opencode/RODIN.md"
 # idempotente (nao duplica o source no .zshrc)
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
-[ "$(grep -c 'devsan/kazuma/profile.zsh' "$R/root/.zshrc")" = 1 ]
+[ "$(grep -c 'devsan/rodin/profile.zsh' "$R/root/.zshrc")" = 1 ]
 
 # opencode: fake curl/tar
 mkdir -p "$T/bin"

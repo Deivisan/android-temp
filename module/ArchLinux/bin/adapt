@@ -7,8 +7,8 @@
 # files    : resolv.conf (arquivo regular), hosts, localtime, gpm/zprofile, pacman.conf
 #            (DisableSandboxFilesystem; sem CheckSpace)
 # packages : garante zsh openssh git sudo curl (pacman-key + pacman -Syu) se faltarem
-# user     : root sem senha, hostname KAZUMA, ~/Projetos, .gitconfig
-# profile  : zsh Kazuma (DevSan-Zsh rodin) + prompt KAZUMA.md + opencode.jsonc
+# user     : root sem senha, hostname Rodin, ~/Projetos, .gitconfig
+# profile  : zsh Rodin (DevSan-Zsh rodin) + prompt RODIN.md + opencode.jsonc
 # ssh      : drop-in sshd 10-rodin.conf (Port 2222, so chave) + host keys
 # opencode : OpenCode Rodin (Rust LTS) em ~/.local/bin/OpenCode-Rodin + symlink opencode
 
@@ -68,19 +68,19 @@ do_files() {
     fail "hosts nao pode ser escrito"; rc=1
   fi
 
-  if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "KAZUMA" ]; then
-    ok "hostname KAZUMA"
-  elif printf 'KAZUMA\n' > "$R/etc/hostname" 2>/dev/null; then
-    ok "hostname definido: KAZUMA"
+  if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "Rodin" ]; then
+    ok "hostname Rodin"
+  elif printf 'Rodin\n' > "$R/etc/hostname" 2>/dev/null; then
+    ok "hostname definido: Rodin"
   else
     fail "nao consegui escrever /etc/hostname"; rc=1
   fi
-  if grep -qE '^127\.0\.1\.1[[:space:]]+KAZUMA([[:space:]]|$)' "$R/etc/hosts" 2>/dev/null; then
-    ok "hosts com 127.0.1.1 KAZUMA"
-  elif printf '127.0.1.1 KAZUMA\n' >> "$R/etc/hosts" 2>/dev/null; then
-    ok "hosts: 127.0.1.1 KAZUMA"
+  if grep -qE '^127\.0\.1\.1[[:space:]]+Rodin([[:space:]]|$)' "$R/etc/hosts" 2>/dev/null; then
+    ok "hosts com 127.0.1.1 Rodin"
+  elif printf '127.0.1.1 Rodin\n' >> "$R/etc/hosts" 2>/dev/null; then
+    ok "hosts: 127.0.1.1 Rodin"
   else
-    warn "nao consegui adicionar 127.0.1.1 KAZUMA ao hosts"
+    warn "nao consegui adicionar 127.0.1.1 Rodin ao hosts"
   fi
 
   if [ -e "$R/etc/localtime" ] || [ -L "$R/etc/localtime" ]; then
@@ -227,7 +227,7 @@ do_user() {
   else
     fail "shadow ausente ($S)"; rc=1
   fi
-  # shell do root: zsh (ssh/login caem no perfil Kazuma)
+  # shell do root: zsh (ssh/login caem no perfil Rodin)
   PW=$R/etc/passwd
   if [ -f "$PW" ] && awk -F: '$1=="root" && $7=="/usr/bin/zsh" {f=1} END{exit(f?0:1)}' "$PW"; then
     ok "shell do root: zsh"
@@ -262,35 +262,44 @@ do_user() {
 
 do_profile() {
   rc=0
-  SHARE="$MOD/share/kazuma"
-  mkdir -p "$R/root/.config/devsan/kazuma" "$R/root/.config/opencode" 2>/dev/null
-  P=$R/root/.config/devsan/kazuma/profile.zsh
+  SHARE="$MOD/share/rodin"
+  # Remove perfis antigos do DevSan (qualquer nome que nao seja o atual).
+  for _p in "$R"/root/.config/devsan/*; do
+    [ -d "$_p" ] || continue
+    [ "${_p##*/}" = rodin ] || rm -rf -- "$_p" 2>/dev/null
+  done
+  mkdir -p "$R/root/.config/devsan/rodin" "$R/root/.config/opencode" 2>/dev/null
+  P=$R/root/.config/devsan/rodin/profile.zsh
   if [ ! -f "$SHARE/profile.zsh" ]; then
-    fail "share/kazuma/profile.zsh ausente em $SHARE"; rc=1
+    fail "share/rodin/profile.zsh ausente em $SHARE"; rc=1
   elif cmp -s "$SHARE/profile.zsh" "$P" 2>/dev/null; then
-    ok "profile zsh Kazuma atualizado"
+    ok "profile zsh Rodin atualizado"
   elif cp "$SHARE/profile.zsh" "$P" 2>/dev/null; then
-    ok "profile zsh Kazuma instalado"
+    ok "profile zsh Rodin instalado"
   else
     fail "nao consegui instalar o profile zsh"; rc=1
   fi
   Z=$R/root/.zshrc
-  if [ -f "$Z" ] && grep -q 'devsan/kazuma/profile.zsh' "$Z" 2>/dev/null; then
-    ok "~/.zshrc carrega o profile Kazuma"
-  else
-    {
-      [ -f "$Z" ] && printf '\n'
-      printf '# Kazuma — DevSan-Zsh (rodin, root)\n'
-      printf '[[ -f /root/.config/devsan/kazuma/profile.zsh ]] && source /root/.config/devsan/kazuma/profile.zsh\n'
-    } >> "$Z" 2>/dev/null && ok "~/.zshrc aponta para o profile Kazuma" || { fail "nao consegui escrever ~/.zshrc"; rc=1; }
+  # Mantem uma unica entrada do perfil Rodin, removendo tambem fontes antigas.
+  if [ -f "$Z" ]; then
+    _tmp="$Z.adapt.$$"
+    grep -vE 'devsan/.*profile\.zsh|^#[[:space:]].*DevSan-Zsh' "$Z" > "$_tmp" 2>/dev/null || :
+    if [ -f "$_tmp" ]; then mv -f "$_tmp" "$Z" 2>/dev/null || { rm -f "$_tmp"; fail "nao reescrevi ~/.zshrc"; rc=1; }; else
+      fail "nao preparei ~/.zshrc"; rc=1
+    fi
   fi
-  if [ -f "$SHARE/KAZUMA.md" ] && cp "$SHARE/KAZUMA.md" "$R/root/.config/opencode/KAZUMA.md" 2>/dev/null; then
-    ok "prompt do OpenCode (KAZUMA.md)"
+  {
+    [ -s "$Z" ] && printf '\n'
+    printf '# Rodin — DevSan-Zsh (chroot)\n'
+    printf '[[ -f /root/.config/devsan/rodin/profile.zsh ]] && source /root/.config/devsan/rodin/profile.zsh\n'
+  } >> "$Z" 2>/dev/null && ok "~/.zshrc carrega o profile Rodin" || { fail "nao consegui escrever ~/.zshrc"; rc=1; }
+  if [ -f "$SHARE/RODIN.md" ] && cp "$SHARE/RODIN.md" "$R/root/.config/opencode/RODIN.md" 2>/dev/null; then
+    ok "prompt do OpenCode (RODIN.md)"
   else
-    fail "nao instalei KAZUMA.md em ~/.config/opencode"; rc=1
+    fail "nao instalei RODIN.md em ~/.config/opencode"; rc=1
   fi
   if [ -f "$SHARE/opencode.jsonc" ] && cp "$SHARE/opencode.jsonc" "$R/root/.config/opencode/opencode.jsonc" 2>/dev/null; then
-    ok "opencode.jsonc (agente kazuma · modelo opencode/muse-ember-1.1-free)"
+    ok "opencode.jsonc (agente rodin)"
   else
     fail "nao instalei opencode.jsonc em ~/.config/opencode"; rc=1
   fi

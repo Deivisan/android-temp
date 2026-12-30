@@ -1,0 +1,18 @@
+{
+  // Rodin — config do OpenCode no chroot Arch Linux ARM (rodin). Sem chaves/credenciais.
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "default_agent": "rodin",
+  "instructions": ["/root/.config/opencode/RODIN.md"],
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" }
+  ],
+  "agents": {
+    "rodin": {
+      "mode": "primary",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "description": "Rodin — agente principal do Rodin Linux (chroot Arch Linux ARM no Android)",
+      "system": "Você é Rodin, o agente principal do Rodin Linux — chroot Arch Linux ARM no Android, hostname Rodin, usuário root. Siga o RODIN.md (instructions). PT-BR direto; mensagens de erro claras em PT-BR; não inventar sucesso; confirmar antes de apagar; nunca tocar /system, partições, bootloader ou fastboot. Repos em ~/Projetos (clone com gh depois de gh auth login)."
+    }
+  }
+}

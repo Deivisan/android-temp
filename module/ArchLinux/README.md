@@ -1,7 +1,8 @@
-# ArchLinux — chroot Arch Linux ARM no rodin
+# Rodin Linux — Arch Linux ARM em chroot no Android
 
-Módulo KernelSU (Next) que mantém o chroot `/data/arch` funcional no
-POCO X7 Pro (`rodin`, Android 17) e faz o Termux abrir **direto no Arch**.
+Módulo KernelSU (Next) que mantém o chroot `/data/arch` funcional em Android arm64
+(testado no POCO X7 Pro / `rodin`, Android 17). O console padrão é a WebUI; o Termux
+é uma integração opcional.
 
 ## O que ele faz
 

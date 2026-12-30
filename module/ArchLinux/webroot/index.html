@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0d12">
 <link rel="icon" href="icon.svg">
-<title>Arch Linux · DeiviCel</title>
+<title>Arch Linux · Rodin</title>
 <style>
   :root{
     --bg:#0a0d12; --panel:#111a25; --line:#1b2735; --line2:#243749;
@@ -17,10 +17,14 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0}
-  body{min-height:100vh;background:var(--bg);color:var(--fg);
+  html{background:var(--bg)}
+  body{min-height:100vh;background:transparent;color:var(--fg);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;
-    padding-bottom:calc(18px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
-  .wrap{max-width:640px;margin:0 auto;padding:0 14px}
+    padding-bottom:calc(18px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;position:relative}
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(60% 50% at 15% 0%,rgba(23,147,209,.17),transparent 70%),radial-gradient(45% 40% at 100% 20%,rgba(69,200,255,.08),transparent 70%);
+    animation:aurora 10s ease-in-out infinite alternate}
+  .wrap{max-width:640px;margin:0 auto;padding:0 14px;position:relative;z-index:1}
 
   header{position:sticky;top:0;z-index:20;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:rgba(10,13,18,.96)}
   .head{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
@@ -74,6 +78,64 @@
   .bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .4s}
   .inst-msg{margin-top:8px;font-size:11.5px;color:var(--dim);font-family:ui-monospace,monospace}
   .row button:disabled{opacity:.5}
+  /* instalação Rodin — progresso vivo e legível */
+  .install{overflow:hidden;position:relative}
+  .install::after{content:"";position:absolute;inset:-40% -20% auto auto;width:230px;height:230px;border-radius:50%;
+    background:radial-gradient(circle,rgba(69,200,255,.12),transparent 68%);pointer-events:none}
+  .inst-head{display:flex;align-items:center;gap:11px;position:relative}
+  .inst-orb{flex:0 0 auto;width:54px;height:54px;border-radius:18px;padding:3px;
+    background:conic-gradient(var(--accent) calc(var(--p,0)*1%),#142130 0);transition:background .5s}
+  .inst-orb b{display:grid;place-items:center;width:100%;height:100%;border-radius:15px;background:#0b1219;
+    color:var(--accent2);font-size:21px;font-weight:800}
+  #inst-card.running .inst-orb b{animation:orbPulse 1.5s ease-in-out infinite}
+  #inst-card.done .inst-orb{background:var(--ok)}
+  #inst-card.done .inst-orb b{color:var(--ok);animation:pop .55s cubic-bezier(.2,1.4,.4,1)}
+  #inst-card.error .inst-orb{background:var(--bad)}
+  #inst-card.error .inst-orb b{color:var(--bad)}
+  .inst-info{flex:1;min-width:0}
+  .inst-info .card-head{gap:7px}
+  .inst-info .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inst-pct{flex:0 0 auto;min-width:54px;text-align:right;font-family:ui-monospace,monospace;font-size:22px;
+    font-weight:800;letter-spacing:-.5px;color:var(--accent2);font-variant-numeric:tabular-nums}
+  #inst-card.done .inst-pct{color:var(--ok)} #inst-card.error .inst-pct{color:var(--bad)}
+  .inst-sub{margin-top:3px;font-size:10.5px;color:var(--dimmer);font-family:ui-monospace,monospace;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{position:relative;height:8px}
+  .bar i{position:relative;overflow:hidden;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .55s cubic-bezier(.2,.8,.2,1)}
+  .bar i::after{content:"";position:absolute;top:0;bottom:0;width:38%;transform:translateX(-130%);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)}
+  #inst-card.running .bar i::after{animation:shimmer 1.25s linear infinite}
+  #inst-card.done .bar i{background:linear-gradient(90deg,#24b866,var(--ok))}
+  #inst-card.error .bar i{background:var(--bad)}
+  .steps{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:0;margin:12px 0 0;position:relative}
+  .steps li{min-width:0;text-align:center;color:var(--dimmer);font-size:9.5px;line-height:1.2;letter-spacing:.1px}
+  .step-mark{display:grid;place-items:center;width:24px;height:24px;margin:0 auto 4px;border-radius:50%;
+    background:#0b1219;border:1px solid var(--line2);font-size:11px;font-weight:800;transition:all .28s}
+  .steps li.done{color:var(--ok)} .steps li.done .step-mark{background:rgba(61,220,132,.13);border-color:rgba(61,220,132,.5);color:var(--ok)}
+  .steps li.active{color:var(--accent2)} .steps li.active .step-mark{background:rgba(69,200,255,.14);border-color:var(--accent2);color:var(--accent2);animation:stepPulse 1.3s ease-in-out infinite}
+  .steps li.error{color:var(--bad)} .steps li.error .step-mark{background:rgba(255,107,107,.14);border-color:var(--bad);color:var(--bad);animation:none}
+  .inst-log{display:none;margin-top:11px;padding:9px 10px;border-radius:11px;background:#070b10;border:1px solid #16222f}
+  .inst-log.show{display:block;animation:reveal .35s ease both}
+  .inst-log-head{display:flex;align-items:center;gap:6px;margin-bottom:5px;color:var(--dimmer);font-size:9.5px;text-transform:uppercase;letter-spacing:.6px}
+  .inst-log-head .live{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:blink 1.1s steps(2) infinite}
+  #inst-log{margin:0;max-height:132px;padding:0;border:0;background:transparent;font-size:10px;line-height:1.5;color:#a9c4df}
+  .inst-error{display:none;margin-top:11px;padding:11px 12px;border-radius:12px;background:rgba(255,107,107,.07);border:1px solid rgba(255,107,107,.34)}
+  .inst-error.show{display:block;animation:reveal .35s ease both}
+  .inst-error b{display:block;font-size:12.5px;color:#ffb3b3}
+  .inst-error p{margin:5px 0 0;font-size:11.5px;line-height:1.45;color:#d7e3f0}
+  .inst-error pre{margin-top:8px;max-height:118px;border-color:rgba(255,107,107,.2);font-size:10px}
+  .inst-actions{display:flex;gap:8px;margin-top:9px}
+  .inst-actions button{flex:1;padding:9px;border-radius:10px;border:1px solid rgba(255,107,107,.3);background:#160d10;color:#ffd0d0;font-size:11.5px;font-weight:650}
+  .inst-actions button:active{background:#251419}
+  @keyframes aurora{from{opacity:.6;transform:scale(1)}to{opacity:1;transform:scale(1.06)}}
+  @keyframes shimmer{to{transform:translateX(340%)}}
+  @keyframes stepPulse{0%,100%{box-shadow:0 0 0 0 rgba(69,200,255,.32)}50%{box-shadow:0 0 0 6px rgba(69,200,255,0)}}
+  @keyframes orbPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.06);opacity:1}}
+  @keyframes pop{0%{transform:scale(.5);opacity:.2}65%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}
+  @keyframes reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes blink{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -95,14 +157,39 @@
     </div>
   </section>
 
-  <section class="card" id="install-card">
-    <div class="card-head">
-      <span class="dot" id="inst-dot"></span>
-      <span class="name">Instalador</span>
-      <span class="state" id="inst-badge">—</span>
+  <section class="card install" id="install-card" aria-live="polite">
+    <div class="inst-head">
+      <div class="inst-orb" id="inst-orb"><b id="inst-orb-glyph">◆</b></div>
+      <div class="inst-info">
+        <div class="card-head">
+          <span class="dot" id="inst-dot"></span>
+          <span class="name">Rodin Linux</span>
+          <span class="state" id="inst-badge">—</span>
+        </div>
+        <div class="inst-msg" id="inst-msg">verificando…</div>
+        <div class="inst-sub" id="inst-sub">preparando diagnóstico</div>
+      </div>
+      <div class="inst-pct" id="inst-pct">0%</div>
     </div>
     <div class="bar" id="inst-bar"><i id="inst-bar-fill"></i></div>
-    <div class="inst-msg" id="inst-msg">verificando…</div>
+    <ol class="steps" id="inst-steps" aria-label="Etapas da instalação">
+      <li data-step="0"><span class="step-mark">·</span>Preparar</li>
+      <li data-step="1"><span class="step-mark">·</span>Rootfs</li>
+      <li data-step="2"><span class="step-mark">·</span>Extrair</li>
+      <li data-step="3"><span class="step-mark">·</span>Configurar</li>
+      <li data-step="4"><span class="step-mark">·</span>Montar</li>
+      <li data-step="5"><span class="step-mark">·</span>Pronto</li>
+    </ol>
+    <div class="inst-log" id="inst-log-box">
+      <div class="inst-log-head"><span class="live"></span> instalação ao vivo · últimas linhas</div>
+      <pre id="inst-log"></pre>
+    </div>
+    <div class="inst-error" id="inst-error">
+      <b id="inst-error-title">Instalação interrompida</b>
+      <p id="inst-error-hint"></p>
+      <pre id="inst-error-detail"></pre>
+      <div class="inst-actions"><button id="btn-copy-diag">Copiar diagnóstico</button></div>
+    </div>
     <div class="row">
       <button class="primary" id="btn-install">Instalar Arch</button>
       <button id="btn-shell" disabled>Usar console</button>
@@ -119,15 +206,6 @@
     <div class="cell"><span class="k">carga</span><b id="m-load">—</b></div>
     <div class="cell"><span class="k">temp. CPU</span><b id="m-tempcpu">—</b></div>
     <div class="cell"><span class="k">bateria</span><b id="m-bat">—</b></div>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <span class="dot" id="ob-dot"></span>
-      <span class="name">OpenBot</span>
-      <span class="state" id="ob-state">—</span>
-      <button class="toggle" id="ob-btn">verificar</button>
-    </div>
   </section>
 
   <div class="row">
@@ -236,36 +314,6 @@
     $('#m-bat').textContent = bl[0] ? bl[0] + '%' + (bt ? ' · ' + bt : '') : '—';
   }
 
-  /* ---------- OpenBot (openbotctl do modulo OpenBot: impl dinamica) ---------- */
-  var MODOPEN = '/data/adb/modules/OpenBot';
-  async function openbotStatus() {
-    var r = await exec("test -f " + MODOPEN + "/bin/openbotctl || exit 44; sh " + MODOPEN + "/bin/openbotctl status --json", 12000);
-    var s = null;
-    try { s = JSON.parse((r.stdout || '').trim()); } catch (e) {}
-    var valid = !r.errno && s && [0,1,'0','1',true,false].includes(s.running);
-    $('#ob-btn').disabled = !valid;
-    if (!valid) {
-      $('#ob-dot').className = 'dot';
-      $('#ob-state').textContent = r.errno === 44 ? 'não instalado' : 'indisponível';
-      $('#ob-btn').textContent = '—';
-      return null;
-    }
-    var on = Number(s.running) === 1;
-    $('#ob-dot').className = 'dot ' + (on ? 'on' : 'bad');
-    $('#ob-state').textContent = on ? (s.host_impl || 'online') : 'offline';
-    $('#ob-btn').textContent = on ? 'desligar' : 'ligar';
-    return on;
-  }
-  $('#ob-btn').addEventListener('click', async function () {
-    var btn = $('#ob-btn'); btn.disabled = true; btn.textContent = '…';
-    var on = await openbotStatus();
-    if (on === null) return;
-    btn.disabled = true;
-    var result = await exec("sh " + MODOPEN + "/bin/openbotctl " + (on ? 'off' : 'on'), 30000);
-    if (result.errno) toast('OpenBot: falha ao mudar estado', 'bad');
-    setTimeout(openbotStatus, 2500);
-  });
-
   /* ---------- ações ---------- */
   async function runCmd(cmd, label, timeout) {
     var t0 = Date.now();
@@ -278,7 +326,7 @@
   $('#btn-logs').addEventListener('click', function () {
     runCmd('for f in ' + MOD + '/log/install.log ' + MOD + '/log/repair.log; do if [ -f "$f" ]; then echo "== ${f##*/} =="; tail -80 "$f"; fi; done; sh ' + BIN + ' logs 40', 'Instalação · Reparo · Boot');
   });
-  $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); openbotStatus(); });
+  $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); });
   $('#btn-run').addEventListener('click', async function () {
     var input = $('#cmd'); var cmd = input.value.trim(); if (!cmd) return;
     input.value = '';
@@ -294,6 +342,30 @@
   var AINST = MOD + '/bin/arch-install';
   var ASTATUS = '/data/local/tmp/arch-install.status';
   var instPoll = null;
+  var INST_STEPS = [
+    { label: 'Preparar', stages: ['preflight'] },
+    { label: 'Rootfs', stages: ['download', 'verify'] },
+    { label: 'Extrair', stages: ['extract'] },
+    { label: 'Configurar', stages: ['adapt', 'module', 'ssh'] },
+    { label: 'Montar', stages: ['repair', 'sshd'] },
+    { label: 'Pronto', stages: ['done'] }
+  ];
+  var INST_STAGE_LABEL = {
+    preflight: 'Preparando o ambiente…',
+    download: 'Baixando o Arch…',
+    verify: 'Conferindo integridade…',
+    extract: 'Extraindo o sistema…',
+    adapt: 'Configurando zsh, Git, SSH e OpenCode…',
+    module: 'Atualizando o módulo…',
+    ssh: 'Instalando a chave SSH…',
+    repair: 'Montando o chroot e reparando…',
+    sshd: 'Ativando o SSH na porta 2222…',
+    done: 'Rodin pronto para uso.',
+    error: 'Instalação interrompida.',
+    idle: 'Aguardando instalação.'
+  };
+  var instPoll = null;
+  var instLast = { s: null, st: null, log: '', step: 0, pct: 0 };
   function instParseStatus(text) {
     var o = {};
     String(text || '').split('\n').forEach(function (l) {
@@ -302,24 +374,128 @@
     });
     return o;
   }
+  function instStepIndex(stage) {
+    if (!stage || stage === 'idle' || stage === 'error') return -1;
+    for (var i = 0; i < INST_STEPS.length; i++) {
+      if (INST_STEPS[i].stages.indexOf(stage) >= 0) return i;
+    }
+    return 0;
+  }
+  function instHint(msg) {
+    var m = String(msg || '').toLowerCase();
+    if (/sha256|hash|download|curl|rede|network|http/.test(m)) return 'Verifique a internet (Wi-Fi) e tente novamente. O download precisa concluir e o SHA256 precisa bater.';
+    if (/espaco|space|no space/.test(m)) return 'Libere espaço em /data (mínimo 5 GB livres) e tente novamente.';
+    if (/adapt/.test(m)) return 'A etapa de configuração falhou. Abra Logs, veja a última linha e rode Reparar depois de corrigir.';
+    if (/sshd|ssh/.test(m)) return 'O Arch foi extraído, mas o SSH não subiu. Use Reparar ou confira Logs.';
+    if (/extracao|extra|tar/.test(m)) return 'A extração falhou. Pode ser archive incompleto ou falta de espaço; confira Logs e tente novamente.';
+    if (/root|permiss|permission/.test(m)) return 'O instalador precisa de root. Reinstale o módulo pelo KernelSU e reinicie.';
+    if (/termux/.test(m)) return 'Nada de Termux neste caminho: o Arch e o console da WebUI funcionam sem ele.';
+    return 'Confira o log completo, copie o diagnóstico e tente novamente. Se persistir, envie o diagnóstico para análise.';
+  }
+  function renderSteps(step, state) {
+    if (!document.querySelectorAll) return;
+    var lis = document.querySelectorAll('#inst-steps li');
+    for (var i = 0; i < lis.length; i++) {
+      var li = lis[i];
+      var cls = '';
+      if (state === 'error' && i === step) cls = 'error';
+      else if (state === 'done' || (step > i)) cls = 'done';
+      else if (state === 'running' && i === step) cls = 'active';
+      li.className = cls;
+      var mark = li.querySelector ? li.querySelector('.step-mark') : null;
+      if (mark) mark.textContent = cls === 'done' ? '✓' : (cls === 'error' ? '!' : (cls === 'active' ? '●' : '·'));
+    }
+  }
+  async function loadInstallLog() {
+    var r = await exec('tail -n 14 ' + MOD + '/log/install.log 2>/dev/null', 4000);
+    var t = (r.stdout || '').trim();
+    if (t) {
+      instLast.log = t;
+      var el = $('#inst-log');
+      if (el) el.textContent = t;
+    }
+  }
+  function buildDiag() {
+    var s = instLast.s || {}, st = instLast.st || {};
+    return ['Rodin Linux — diagnóstico de instalação',
+      'estado: ' + (s.state || st.stage || '?'),
+      'etapa: ' + (st.stage || s.stage || '?'),
+      'progresso: ' + (st.pct || s.pct || 0) + '%',
+      'rc: ' + (st.rc || s.rc || 0),
+      'mensagem: ' + (st.msg || s.msg || ''),
+      'instalado: ' + (s.installed ? 'sim' : 'não'),
+      'sshd: ' + (s.sshd ? 'sim' : 'não'),
+      'montagens: ' + (s.mounts_ok || 0) + '/' + (s.mounts_total || 0),
+      '', '--- últimas linhas ---', instLast.log || '(sem log)'].join('\n');
+  }
+  function copyText(t) {
+    if (window.navigator && window.navigator.clipboard && window.navigator.clipboard.writeText) {
+      return window.navigator.clipboard.writeText(t).then(function () { return true; }, function () { return false; });
+    }
+    try {
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta);
+      return Promise.resolve(ok);
+    } catch (e) { return Promise.resolve(false); }
+  }
+  $('#btn-copy-diag').addEventListener('click', function () {
+    copyText(buildDiag()).then(function (ok) { toast(ok ? 'Diagnóstico copiado' : 'Não copiei — selecione o texto acima', ok ? 'ok' : 'bad'); });
+  });
   function renderInstall(s, st) {
-    var installed = !!(s && s.installed && s.state !== 'running');
-    if (installed && st && st.stage === 'idle') { st = null; s.msg = ''; }
+    instLast.s = s || null;
+    instLast.st = st || null;
     var state = (s && s.state) || 'idle';
+    var installed = !!(s && s.installed && state !== 'running');
+    if (installed && st && st.stage === 'idle') { st = null; s.msg = ''; instLast.st = null; }
+    if (st && st.stage && st.stage !== 'error' && st.stage !== 'idle') {
+      var idx = instStepIndex(st.stage);
+      if (idx >= 0) instLast.step = idx;
+    }
     var running = state === 'running';
-    $('#inst-dot').className = 'dot ' + (state === 'error' ? 'bad' : (installed ? 'on' : (running ? 'warn' : '')));
-    $('#inst-badge').textContent = state === 'error' ? 'erro' : (installed ? 'instalado' : (running ? 'instalando' : 'ausente'));
-    $('#btn-install').textContent = installed ? 'Reparar Arch' : 'Instalar Arch';
+    var failed = state === 'error' || !!(st && st.stage === 'error');
+    var step = failed ? instLast.step : (state === 'done' || (installed && !running) ? 5 : instStepIndex(st && st.stage));
+    if (step < 0) step = 0;
+    var pct = st && st.pct !== undefined ? Number(st.pct) : (running ? Number((s && s.pct) || 0) : (installed ? 100 : 0));
+    if (isNaN(pct)) pct = 0;
+    if (pct > 0) instLast.pct = pct; else if (failed) pct = instLast.pct;
+    pct = Math.max(0, Math.min(100, pct));
+    var card = $('#install-card');
+    if (card) card.className = 'card install' + (failed ? ' error' : (running ? ' running' : (installed ? ' done' : '')));
+    var orb = $('#inst-orb');
+    if (orb && orb.style && orb.style.setProperty) orb.style.setProperty('--p', pct);
+    var glyph = $('#inst-orb-glyph'); if (glyph) glyph.textContent = failed ? '!' : (running ? '◆' : (installed ? '✓' : '◆'));
+    $('#inst-dot').className = 'dot ' + (failed ? 'bad' : (installed ? 'on' : (running ? 'warn' : '')));
+    $('#inst-badge').textContent = failed ? 'erro' : (installed ? 'instalado' : (running ? 'instalando' : 'ausente'));
+    $('#btn-install').textContent = running ? 'Instalando…' : (installed ? 'Reparar Arch' : 'Instalar Arch');
     $('#btn-install').disabled = running;
     $('#btn-shell').disabled = !installed;
     $('#btn-run').disabled = !installed;
     $('#btn-repair').disabled = !installed;
-    var pct = st && st.pct !== undefined ? Number(st.pct) : (running ? Number((s && s.pct) || 0) : (installed ? 100 : 0));
-    if (isNaN(pct)) pct = 0;
-    $('#inst-bar-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    var msg = (st && st.msg) || (s && s.msg) || (installed ? 'chroot em /data/arch' : 'rootfs ainda não instalado');
-    if (st && st.stage) msg = st.stage + ' · ' + msg;
+    $('#inst-bar-fill').style.width = pct + '%';
+    var pctEl = $('#inst-pct'); if (pctEl) pctEl.textContent = pct + '%';
+    var raw = (st && st.msg) || (s && s.msg) || '';
+    var stage = (st && st.stage) || state;
+    var msg = failed ? INST_STAGE_LABEL.error : (INST_STAGE_LABEL[stage] || (installed ? 'Chroot em /data/arch' : (raw || 'Aguardando instalação.')));
+    if (installed && !running && !failed && !raw) msg = 'Rodin pronto para uso.';
     $('#inst-msg').textContent = msg;
+    var sub = '';
+    if (running) sub = 'etapa ' + (step + 1) + '/6 · ' + (raw || 'processando…');
+    else if (failed) sub = 'etapa ' + (step + 1) + '/6 · ' + (raw || 'falhou');
+    else if (installed) sub = (s.mounts_total ? (s.mounts_ok || 0) + '/' + s.mounts_total + ' montagens · ' : 'chroot em /data/arch · ') + 'SSH ' + (s.sshd ? 'ativo' : 'parado');
+    else sub = 'toque em Instalar Arch para começar';
+    var subEl = $('#inst-sub'); if (subEl) subEl.textContent = sub;
+    renderSteps(step, failed ? 'error' : (running ? 'running' : (installed ? 'done' : 'idle')));
+    var logBox = $('#inst-log-box'); if (logBox) logBox.className = 'inst-log' + ((running || failed) && instLast.log ? ' show' : '');
+    var errBox = $('#inst-error');
+    if (errBox) {
+      errBox.className = 'inst-error' + (failed ? ' show' : '');
+      if (failed) {
+        var title = $('#inst-error-title'); if (title) title.textContent = 'Instalação interrompida';
+        var hint = $('#inst-error-hint'); if (hint) hint.textContent = instHint(raw);
+        var detail = $('#inst-error-detail');
+        if (detail) detail.textContent = 'etapa: ' + (st && st.stage ? st.stage : '?') + '\nrc: ' + ((st && st.rc) || 0) + '\nmensagem: ' + (raw || 'sem detalhe') + (instLast.log ? '\n\n' + instLast.log : '');
+      }
+    }
     if (running && !instPoll) startInstallPoll();
   }
   function startInstallPoll() {
@@ -329,18 +505,20 @@
       var st = instParseStatus(r.stdout);
       var sres = await exec('sh ' + AINST + ' status --json', 8000);
       var s = null; try { s = JSON.parse((sres.stdout || '').trim()); } catch (e) {}
+      if ((st && (st.stage === 'running' || st.stage === 'error' || st.stage === 'done')) || (s && s.state === 'running')) await loadInstallLog();
       renderInstall(s, st);
       if (st && (st.stage === 'done' || st.stage === 'error' || st.stage === 'idle')) {
         clearInterval(instPoll); instPoll = null;
-        if (st.stage !== 'idle') toast(st.stage === 'done' ? 'instalação concluída' : ('erro: ' + (st.msg || '')), st.stage === 'done' ? 'ok' : 'bad');
-        refresh(); recursos(); openbotStatus();
+        if (st.stage !== 'idle') toast(st.stage === 'done' ? 'Rodin pronto!' : ('erro: ' + (st.msg || '')), st.stage === 'done' ? 'ok' : 'bad');
+        refresh(); recursos();
       }
-    }, 2000);
+    }, 1800);
   }
   async function refreshInstall() {
     var r = await exec('sh ' + AINST + ' status --json', 8000);
     var s = null; try { s = JSON.parse((r.stdout || '').trim()); } catch (e) {}
     var st = instParseStatus((await exec('cat ' + ASTATUS + ' 2>/dev/null', 4000)).stdout);
+    if ((s && (s.state === 'running' || s.state === 'error')) || (st && (st.stage === 'error' || st.stage === 'done'))) await loadInstallLog();
     renderInstall(s, st);
     if (s && s.state === 'running') startInstallPoll();
     return s;
@@ -373,7 +551,7 @@
     $('#cmd').scrollIntoView({block:'center'});
   });
   /* ---------- boot ---------- */
-  refresh(); recursos(); openbotStatus(); refreshInstall();
+  refresh(); recursos(); refreshInstall();
 })();
 </script>
 </body>

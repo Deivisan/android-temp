@@ -20,7 +20,7 @@ case "$cmd" in
         if [ "${FAKE_VERIFY_BAD:-0}" = 1 ]; then echo "  falhas=2"; echo "  VEREDITO: problemas"; else echo "  ok=31  montados=0  avisos=0  falhas=0"; echo "  VEREDITO: tudo certo"; fi ;;
       *"archive-doctor"*) echo "falhas=0" ;;
       *"arch-enter -c \"id\""*) echo "uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0" ;;
-      *"hostname"*) echo "KAZUMA" ;;
+      *"hostname"*) echo "Rodin" ;;
       *"arch-install.status"*) if [ "${FAKE_IDLE:-0}" = 1 ]; then echo stage=idle; echo rc=0; exit; fi; printf 'stage=done\npct=100\nmsg=ok\nrc=0\n' ;;
       *"test -x /data/arch/usr/bin/zsh"*"test -x /data/arch/root/.local/bin/OpenCode-Rodin"*"test -e /data/arch/root/.local/bin/opencode"*) echo sim ;;
       *".termux/shell"*) if [ "${FAKE_NO_TERMUX:-0}" = 1 ]; then echo nao; else echo sim; fi ;;

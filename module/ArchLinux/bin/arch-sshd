@@ -28,7 +28,7 @@ start() {
   mkdir -p "$R/run/sshd" 2>/dev/null
   chmod 700 "$R/run/sshd" 2>/dev/null
   if unshare -u true 2>/dev/null; then
-    unshare -u sh -c 'hostname KAZUMA 2>/dev/null; exec chroot "$0" /usr/bin/sshd -f /etc/ssh/sshd_config' "$R"
+    unshare -u sh -c 'hostname Rodin 2>/dev/null; exec chroot "$0" /usr/bin/sshd -f /etc/ssh/sshd_config' "$R"
   else
     chroot "$R" /usr/bin/sshd -f /etc/ssh/sshd_config
   fi

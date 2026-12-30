@@ -1,4 +1,4 @@
-# Kazuma — perfil zsh do chroot Arch Linux ARM (rodin), root
+# Rodin — perfil zsh do chroot Arch Linux ARM (rodin), root
 # Base: DevSan-Zsh · perfil rodin (prompt nativo, sem starship, historico off por padrao)
 [[ -o interactive ]] || return 0
 
@@ -11,17 +11,17 @@ if [[ -d "$HOME/.bun/bin" ]]; then
 fi
 export PATH
 
-# Prompt nativo: ▲ KAZUMA › caminho ❯  (ASCII/fallback quando preciso)
+# Prompt nativo: Rodin >  (ASCII/fallback quando preciso)
 unsetopt prompt_subst
 setopt prompt_percent no_beep
-typeset -g _kz_locale="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}"
-if [[ ${DEVSAN_RODIN_ASCII:-0} == 1 || ${TERM:-dumb} == dumb || ${_kz_locale:l} != (*utf-8*|*utf8*) ]]; then
-  PROMPT='^ KAZUMA > %20<...<%2~%<< > '
+typeset -g _rd_locale="${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}"
+if [[ ${DEVSAN_RODIN_ASCII:-0} == 1 || ${TERM:-dumb} == dumb || ${_rd_locale:l} != (*utf-8*|*utf8*) ]]; then
+  PROMPT='Rodin > '
 else
-  PROMPT='%F{cyan}▲ KAZUMA%f › %F{green}%20<…<%2~%<<%f %(?.%F{green}❯.%F{red}❯)%f '
+  PROMPT='%F{cyan}Rodin%f %F{green}>%f '
 fi
 RPROMPT=''
-unset _kz_locale
+unset _rd_locale
 
 # Historico: desligado por padrao (opt-in com DEVSAN_RODIN_HISTORY=1)
 unset HISTFILE
@@ -29,18 +29,18 @@ HISTSIZE=0
 SAVEHIST=0
 unsetopt share_history inc_append_history inc_append_history_time append_history
 if [[ ${DEVSAN_RODIN_HISTORY:-0} == 1 ]]; then
-  typeset -g _kz_hist="$HOME/.zsh_history_kazuma"
-  if [[ ! -L $_kz_hist && ! -e $_kz_hist ]]; then
-    ( umask 077; setopt noclobber; : > "$_kz_hist" ) 2>/dev/null
+  typeset -g _rd_hist="$HOME/.zsh_history_rodin"
+  if [[ ! -L $_rd_hist && ! -e $_rd_hist ]]; then
+    ( umask 077; setopt noclobber; : > "$_rd_hist" ) 2>/dev/null
   fi
-  if [[ -f $_kz_hist && ! -L $_kz_hist && -O $_kz_hist ]] \
-    && [[ "$(command stat -c '%a' -- "$_kz_hist" 2>/dev/null)" == 600 ]]; then
-    HISTFILE="$_kz_hist"
+  if [[ -f $_rd_hist && ! -L $_rd_hist && -O $_rd_hist ]] \
+    && [[ "$(command stat -c '%a' -- "$_rd_hist" 2>/dev/null)" == 600 ]]; then
+    HISTFILE="$_rd_hist"
     HISTSIZE=2000
     SAVEHIST=2000
     setopt hist_ignore_space hist_ignore_all_dups hist_save_no_dups
   fi
-  unset _kz_hist
+  unset _rd_hist
 fi
 
 # Aliases de ferramentas (so quando instaladas)
@@ -73,7 +73,7 @@ alias npx='echo "❌ Use bunx!" && false'
 alias reload='source ~/.zshrc'
 alias rezsh='exec zsh'
 alias zshconfig='bat --plain --paging=never ~/.zshrc 2>/dev/null || cat ~/.zshrc'
-alias kazumaprompt='bat --plain --paging=never ~/.config/opencode/KAZUMA.md 2>/dev/null || cat ~/.config/opencode/KAZUMA.md'
+alias rodin-prompt='bat --plain --paging=never ~/.config/opencode/RODIN.md 2>/dev/null || cat ~/.config/opencode/RODIN.md'
 
 # projetos — launcher dos repos em ~/Projetos (fzf se houver)
 projetos() {
@@ -91,7 +91,7 @@ projetos() {
   fi
   if (( $+commands[fzf] )) && [[ -t 0 && -t 1 ]]; then
     local sel
-    sel=$(print -rl -- "${repos[@]}" | command fzf --prompt='Kazuma › projetos > ' --no-multi) || { builtin cd -- "$root"; return 0; }
+    sel=$(print -rl -- "${repos[@]}" | command fzf --prompt='Rodin › projetos > ' --no-multi) || { builtin cd -- "$root"; return 0; }
     [[ -n $sel ]] && builtin cd -- "$sel"
   else
     builtin cd -- "$root"
@@ -135,7 +135,7 @@ atualizar() {
   emulate -L zsh
   local FAIL=0 ver
   ver=$(command opencode --version 2>/dev/null | head -1)
-  print -r -- "🦞 Kazuma · atualizar — Arch Linux ARM (chroot rodin) · kernel do host $(uname -r)"
+  print -r -- "◆ Rodin · atualizar — Arch Linux ARM (chroot rodin) · kernel do host $(uname -r)"
   print -r -- ""
   if (( EUID == 0 )); then
     print -r -- '📦 pacman -Syu'
@@ -168,8 +168,8 @@ atualizar() {
 }
 
 # status rápido do chroot
-kazuma-status() {
-  print -r -- "Kazuma · $(hostname 2>/dev/null || echo KAZUMA) · $(uname -m) · $(uname -r)"
+rodin-status() {
+  print -r -- "Rodin · $(hostname 2>/dev/null || echo Rodin) · $(uname -m) · $(uname -r)"
   [[ -f /etc/os-release ]] && . /etc/os-release && print -r -- "${PRETTY_NAME:-Arch Linux ARM}"
   command df -h / 2>/dev/null | tail -1
   local t
@@ -177,4 +177,4 @@ kazuma-status() {
     if (( $+commands[$t] )); then print -r -- "$t: ok"; else print -r -- "$t: ausente"; fi
   done
 }
-alias status='kazuma-status'
+alias status='rodin-status'

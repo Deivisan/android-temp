@@ -348,7 +348,7 @@ cmd_termux() {
   rm -f "$TERMUX/files/home/.termux/shell"
   cat > "$TERMUX/files/home/.termux/shell" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/sh
-# Ponte Termux -> Arch (Kazuma): abre direto no chroot, tudo montado, sem banner do Termux
+# Ponte Termux -> Arch (Rodin): abre direto no chroot, tudo montado, sem banner do Termux
 case "${1:-}" in
   -c) exec /data/data/com.termux/files/usr/bin/sh "$@" ;;
 esac
