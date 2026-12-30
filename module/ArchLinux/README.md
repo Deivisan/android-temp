@@ -50,7 +50,7 @@ loader. O `favicon` é `data:` URI, para não gerar 404 no log.
 
 ### SELinux
 
-KernelSU carrega as regras no boot. A v1.4.1 não torna o domínio compartilhado permissivo. O wrapper mantém as categorias MLS do aplicativo.
+KernelSU carrega as regras no boot. O módulo não torna o domínio compartilhado permissivo. O wrapper mantém as categorias MLS do aplicativo.
 
 ### Montagens
 

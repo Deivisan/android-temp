@@ -58,18 +58,30 @@ chroot_run() {
 }
 
 # ---------- release remoto ----------
+BUSYBOX=${AI_BUSYBOX:-$ADB/ksu/bin/busybox}
+[ -x "$BUSYBOX" ] || BUSYBOX=$(command -v busybox 2>/dev/null || true)
+# baixa URL -> arquivo: curl se existir, senao busybox wget (ColorOS/OPPO nao tem curl)
+dl_file() { # url out [ua]
+  _u=$1; _o=$2; _ua=${3:-RodinLinux-Updater}
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 --max-time 120 -H "User-Agent: $_ua" -o "$_o" "$_u" 2>/dev/null && return 0
+  fi
+  if [ -n "$BUSYBOX" ] && [ -x "$BUSYBOX" ]; then
+    "$BUSYBOX" wget -q -O "$_o" "$_u" 2>/dev/null && return 0
+  fi
+  return 1
+}
 RELEASE_JSON="$TMPD/arch-update.release.json"
 fetch_release() {
-  command -v curl >/dev/null 2>&1 || { warn "curl ausente"; return 1; }
-  curl -fsSL --max-time 30 -H "User-Agent: RodinLinux-Updater" \
-    "https://api.github.com/repos/$REPO/releases?per_page=1" -o "$RELEASE_JSON" 2>/dev/null || return 1
-  REMOTE_TAG=$(grep -o '"tag_name":"[^"]*"' "$RELEASE_JSON" 2>/dev/null | head -1 | sed 's/^.*:"//; s/"$//')
+  dl_file "https://api.github.com/repos/$REPO/releases?per_page=1" "$RELEASE_JSON" || {
+    warn "sem downloader (curl/busybox) ou sem rede"; return 1; }
+  REMOTE_TAG=$(grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' "$RELEASE_JSON" 2>/dev/null | head -1 | sed 's/^[^:]*:[[:space:]]*"//; s/"$//')
   [ -n "$REMOTE_TAG" ] || return 1
-  printf '%s' "$RELEASE_JSON" | grep -q '"draft":true' && return 1
+  grep -q '"draft"[[:space:]]*:[[:space:]]*true' "$RELEASE_JSON" && return 1
   return 0
 }
 asset_url() { # padrao grep
-  grep -o '"browser_download_url":"[^"]*"' "$RELEASE_JSON" 2>/dev/null | sed 's/^.*:"//; s/"$//' | grep -E "$1" | head -1
+  grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*"' "$RELEASE_JSON" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*"//; s/"$//' | grep -E "$1" | head -1
 }
 
 if [ "$CHECK_ONLY" = 1 ]; then
@@ -135,10 +147,10 @@ if [ "$DO_MODULE" = 1 ]; then
     case "$FREE_KB" in ''|*[!0-9]*) warn "df indisponivel" ;; *) [ "$FREE_KB" -ge "$NEED_KB" ] || { warn "espaco insuficiente em /data para baixar o modulo"; write_status module "espaco insuficiente" 1 0; exit 1; } ;; esac
     SUM_F="$TMPD/arch-update.sha"; ZIP_F="$TMPD/arch-update.zip"; rm -f "$SUM_F" "$ZIP_F" "$ZIP_F.part"
     say "Baixando checksum e modulo $REMOTE_TAG..."
-    if ! curl -fsSL --retry 3 -o "$SUM_F" "$SUM_URL"; then warn "download do checksum falhou"; write_status module "falha no checksum" 1 0; exit 1; fi
+    if ! dl_file "$SUM_URL" "$SUM_F"; then warn "download do checksum falhou"; write_status module "falha no checksum" 1 0; exit 1; fi
     WANT=$(grep -E "ArchLinux-${EDITION}-${REMOTE_TAG}\\.zip$" "$SUM_F" | awk '{print $1}' | head -1)
     [ "${#WANT}" = 64 ] || { warn "checksum do modulo ausente no release"; write_status module "checksum invalido" 1 0; exit 1; }
-    if ! curl -fsSL --retry 3 -o "$ZIP_F.part" "$ZIP_URL"; then warn "download do modulo falhou"; rm -f "$ZIP_F.part"; write_status module "falha no download do modulo" 1 0; exit 1; fi
+    if ! dl_file "$ZIP_URL" "$ZIP_F.part"; then warn "download do modulo falhou"; rm -f "$ZIP_F.part"; write_status module "falha no download do modulo" 1 0; exit 1; fi
     GOT=$(sha256sum "$ZIP_F.part" | awk '{print $1}')
     if [ "$GOT" != "$WANT" ]; then warn "SHA256 do modulo nao confere"; rm -f "$ZIP_F.part"; write_status module "SHA256 do modulo invalido" 1 0; exit 1; fi
     mv -f "$ZIP_F.part" "$ZIP_F" || { warn "nao consegui mover o zip"; write_status module "erro ao mover zip" 1 0; exit 1; }

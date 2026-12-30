@@ -279,7 +279,9 @@
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]; }); }
 
   /* ---------- status do chroot (rápido, host) ---------- */
+  var chrootStatus = {};
   function apply(s) {
+    chrootStatus = s || {};
     var healthy = !!s.chroot && s.mounts_total > 0 && s.mounts_ok === s.mounts_total;
     $('#sub').textContent = (s.distro || 'Arch Linux') + ' · ' + (s.arch || '') + ' · ' + (s.kernel || '');
     $('#hero-dot').className = 'dot ' + (healthy ? 'on' : (s.chroot ? 'warn' : 'bad'));
@@ -360,7 +362,7 @@
     { label: 'Extrair', stages: ['extract'] },
     { label: 'Configurar', stages: ['adapt', 'module', 'ssh'] },
     { label: 'Montar', stages: ['repair', 'sshd'] },
-    { label: 'Pronto', stages: ['done'] }
+    { label: 'Pronto', stages: ['terminal', 'done'] }
   ];
   var INST_STAGE_LABEL = {
     preflight: 'Preparando o ambiente…',
@@ -437,7 +439,7 @@
       'mensagem: ' + (st.msg || s.msg || ''),
       'instalado: ' + (s.installed ? 'sim' : 'não'),
       'sshd: ' + (s.sshd ? 'sim' : 'não'),
-      'montagens: ' + (s.mounts_ok || 0) + '/' + (s.mounts_total || 0),
+      'montagens: ' + (chrootStatus.mounts_ok || 0) + '/' + (chrootStatus.mounts_total || 0),
       '', '--- últimas linhas ---', instLast.log || '(sem log)'].join('\n');
   }
   function copyText(t) {
@@ -495,7 +497,7 @@
     var sub = '';
     if (running) sub = 'etapa ' + (step + 1) + '/6 · ' + (raw || 'processando…');
     else if (failed) sub = 'etapa ' + (step + 1) + '/6 · ' + (raw || 'falhou');
-    else if (installed) sub = (s.mounts_total ? (s.mounts_ok || 0) + '/' + s.mounts_total + ' montagens · ' : 'chroot em /data/arch · ') + 'SSH ' + (s.sshd ? 'ativo' : 'parado');
+    else if (installed) sub = (chrootStatus.mounts_total ? (chrootStatus.mounts_ok || 0) + '/' + chrootStatus.mounts_total + ' montagens · ' : 'chroot em /data/arch · ') + 'SSH ' + (s.sshd ? 'ativo' : 'parado');
     else sub = 'toque em Instalar Arch para começar';
     var subEl = $('#inst-sub'); if (subEl) subEl.textContent = sub;
     renderSteps(step, failed ? 'error' : (running ? 'running' : (installed ? 'done' : 'idle')));

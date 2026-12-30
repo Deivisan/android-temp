@@ -97,7 +97,7 @@ O `install.sh` termina imprimindo `ssh -p 2222 -i ~/.ssh/rodin_arch root@<IP>`.
 S=5T5LX8MJAMKZMZE6
 # 0) módulo KernelSU (sideload do zip; também pode ser feito em KernelSU → Módulos → Instalar de um arquivo)
 adb -s $S push out/ArchLinux-Lite-v0.1.zip /data/local/tmp/
-adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-module-v1.4.1.zip'"
+adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-Lite-v0.1.zip'"
 adb -s $S shell 'su -c "ls -l /data/adb/modules/ArchLinux/bin/arch-install"'
 
 # 1) rootfs + adapt + sshd (baixa 955 MB do release NO APARELHO e confere sha256)

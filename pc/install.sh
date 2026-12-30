@@ -98,8 +98,8 @@ install_apk() {
   fi
 }
 
-ensure_apk() { # pkg nome_arquivo url
-  local pkg=$1 name=$2 url=$3 file
+ensure_apk() { # pkg nome_arquivo url sha256
+  local pkg=$1 name=$2 url=$3 sha=${4:-} file got
   file="$APPS/$name"
   if [ ! -f "$file" ] && [ -f "$ROOT/out/$name" ]; then
     mkdir -p "$APPS"; cp "$ROOT/out/$name" "$file"
@@ -107,7 +107,14 @@ ensure_apk() { # pkg nome_arquivo url
   if [ ! -f "$file" ] && [ -n "$url" ] && command -v curl >/dev/null 2>&1; then
     echo "install: baixando $name do release..."
     mkdir -p "$APPS"
-    if curl -fsSL --retry 3 -o "$file.part" "$url"; then mv -f "$file.part" "$file"; else rm -f "$file.part"; echo "install: aviso: nao baixei $name ($url)" >&2; fi
+    if curl -fsSL --retry 3 -o "$file.part" "$url"; then
+      if [ -n "$sha" ]; then
+        got=$(sha256sum "$file.part" | cut -d' ' -f1)
+        if [ "$got" != "$sha" ]; then
+          rm -f "$file.part"; echo "install: aviso: SHA256 de $name nao confere; ignorado" >&2
+        else mv -f "$file.part" "$file"; fi
+      else mv -f "$file.part" "$file"; fi
+    else rm -f "$file.part"; echo "install: aviso: nao baixei $name ($url)" >&2; fi
   fi
   install_apk "$pkg" "$file"
 }
@@ -131,16 +138,19 @@ ensure_termux_bootstrap() {
 }
 
 if [ "$NO_TERMUX" = 0 ]; then
-  ensure_apk com.termux "termux-0.119.0-beta.3-arm64.apk" "$(cfg_get TERMUX_APK_URL)"
-  ensure_apk com.termux.api "termux-api-0.54.1.apk" "$(cfg_get TERMUX_API_APK_URL)"
-  ensure_apk com.termux.styling "termux-styling-0.32.1.apk" "$(cfg_get TERMUX_STYLING_APK_URL)"
+  ensure_apk com.termux "termux-0.119.0-beta.3-arm64.apk" "$(cfg_get TERMUX_APK_URL)" "$(cfg_get TERMUX_APK_SHA256)"
+  ensure_apk com.termux.api "termux-api-0.54.1.apk" "$(cfg_get TERMUX_API_APK_URL)" "$(cfg_get TERMUX_API_APK_SHA256)"
+  ensure_apk com.termux.styling "termux-styling-0.32.1.apk" "$(cfg_get TERMUX_STYLING_APK_URL)" "$(cfg_get TERMUX_STYLING_APK_SHA256)"
   ensure_termux_bootstrap
 fi
 
 PUSHED_MODULE=0
 if [ "$NO_MODULE" = 0 ]; then
-  if [ -z "$MODULE_ZIP" ] && [ -f "$ROOT/out/ArchLinux-module-v1.4.1.zip" ]; then
-    MODULE_ZIP="$ROOT/out/ArchLinux-module-v1.4.1.zip"
+  if [ -z "$MODULE_ZIP" ]; then
+    for _z in "$ROOT"/out/ArchLinux-Lite-v*.zip "$ROOT"/out/ArchLinux-Full-v*.zip; do
+      [ -f "$_z" ] || continue
+      MODULE_ZIP="$_z"; break
+    done
   fi
   if [ -n "$MODULE_ZIP" ]; then
     [ -f "$MODULE_ZIP" ] || dief "zip do modulo nao existe: $MODULE_ZIP"

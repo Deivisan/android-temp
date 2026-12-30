@@ -369,6 +369,11 @@ do_repair() {
   sec_begin "resultado"
   do_status
   sec_end
+  # reparo bem-sucedido limpa status antigo de erro da instalacao
+  _ast="${ARCHCTL_TMP:-/data/local/tmp}/arch-install.status"
+  if [ -f "$_ast" ] && grep -q '^stage=error' "$_ast" 2>/dev/null; then
+    printf 'stage=done\npct=100\nmsg=ok (reparado)\nrc=0\n' > "$_ast" 2>/dev/null
+  fi
   summary
 }
 

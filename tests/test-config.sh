@@ -1,5 +1,5 @@
 #!/bin/bash
-# Valida config.env (URLs/sha do release) e a identidade do módulo 1.4.1.
+# Valida config.env (URLs/sha do release) e a identidade do módulo atual.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

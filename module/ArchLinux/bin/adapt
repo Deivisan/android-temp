@@ -19,7 +19,7 @@ HOST=${ARCH_HOST_ROOT:-/}
 HOST=${HOST%/}
 CONFIG=${ADAPT_CONFIG:-$MOD/config.env}
 umask 022
-  if [ -d "$MOD/payload" ] || grep -q '^version=.*-full\.' "$MOD/module.prop" 2>/dev/null; then
+  if [ -d "$MOD/payload" ] || grep -q '^version=.*-full' "$MOD/module.prop" 2>/dev/null; then
     [ -r "$CONFIG" ] && grep -qx 'OFFLINE=1' "$CONFIG" || { echo "Full: config ausente ou incompleta"; exit 1; }
     . "$CONFIG" && [ "${OFFLINE:-0}" = 1 ] || exit 1
   elif [ -f "$CONFIG" ]; then

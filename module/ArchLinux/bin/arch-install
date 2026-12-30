@@ -48,7 +48,7 @@ die() { # msg [rc]
 }
 
 load_config() {
-  if [ -d "$MODDIR/payload" ] || grep -q '^version=.*-full\.' "$MODDIR/module.prop" 2>/dev/null; then
+  if [ -d "$MODDIR/payload" ] || grep -q '^version=.*-full' "$MODDIR/module.prop" 2>/dev/null; then
     [ -r "$CONFIG" ] && grep -qx 'OFFLINE=1' "$CONFIG" || { warn "Full: config ausente ou incompleta"; exit 1; }
     . "$CONFIG" && [ "${OFFLINE:-0}" = 1 ] || exit 1
   elif [ -f "$CONFIG" ]; then
@@ -322,6 +322,7 @@ cmd_termux() {
   done
   if [ ! -d "$TERMUX" ]; then
     load_config
+    _dl=0
     if [ "${OFFLINE:-0}" = 1 ]; then
       _apk="$MODDIR/payload/termux.apk"
       verify_payload "$_apk" "${TERMUX_APK_SHA256:-}" || { warn "Full: APK ausente ou SHA256 invalido"; return 1; }
@@ -333,10 +334,11 @@ cmd_termux() {
       if ! download_verified "$TERMUX_APK_URL" "$_apk" "${TERMUX_APK_SHA256:-}"; then
         rm -f "$_apk"; warn "download ou SHA256 do Termux falhou"; return 1
       fi
+      _dl=1
     fi
     if [ -n "$_apk" ] && [ -f "$_apk" ]; then
       pm install -r "$_apk" >/dev/null 2>&1 || warn "pm install falhou (build de outro canal? mantido)"
-      if [ "$_apk" = "$TMPD/termux.$.apk" ]; then rm -f "$_apk"; fi
+      [ "$_dl" = 1 ] && rm -f "$_apk"
     fi
   fi
   if [ ! -d "$TERMUX" ]; then
@@ -405,6 +407,7 @@ cmd_terminal() {
     say "app ArchLinux ja instalado ($_pkg versionCode $_have)"
     return 0
   fi
+  _dl=0
   if [ "${OFFLINE:-0}" = 1 ]; then
     _apk="$MODDIR/payload/archlinux.apk"
     verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}" || { warn "Full: APK ArchLinux ausente ou SHA256 invalido"; return 1; }
@@ -418,17 +421,27 @@ cmd_terminal() {
       warn "download ou SHA256 do app ArchLinux falhou"
       return 1
     fi
+    _dl=1
   else
     warn "app ArchLinux: sem URL e sem payload"
     return 1
   fi
   [ -f "$_apk" ] || { warn "app ArchLinux: arquivo ausente"; return 1; }
-  verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}" || { warn "APK do app mudou antes de instalar"; return 1; }
+  if ! verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}"; then
+    [ "$_dl" = 1 ] && rm -f "$_apk"
+    warn "APK do app mudou antes de instalar"
+    return 1
+  fi
   _out=$(pm install -r -S "$(stat -c %s "$_apk")" < "$_apk" 2>&1) || {
     warn "pm install do app ArchLinux falhou: $_out"
+    [ "$_dl" = 1 ] && rm -f "$_apk"
     return 1
   }
-  case "$_out" in *Success*) ;; *) warn "pm install sem Success: $_out"; return 1 ;; esac
+  case "$_out" in
+    *Success*) ;;
+    *) warn "pm install sem Success: $_out"; [ "$_dl" = 1 ] && rm -f "$_apk"; return 1 ;;
+  esac
+  [ "$_dl" = 1 ] && rm -f "$_apk"
   _have2=$(app_installed_version "$_pkg" || true)
   [ -n "$_have2" ] || { warn "app nao encontrado depois do pm install ($_pkg)"; return 1; }
   say "app ArchLinux instalado/atualizado ($_pkg versionCode $_have2)"

@@ -1,4 +1,4 @@
-// Teste estatico da WebUI v1.4.1 (index.html unico inline + JS valido) e guarda do service.sh.
+// Teste estatico da WebUI atual (index.html unico inline + JS valido) e guarda do service.sh.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
