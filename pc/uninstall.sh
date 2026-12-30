@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# uninstall.sh — remove o modulo ArchLinux (e opcionalmente o chroot) no rodin via PC
+# uninstall.sh — remove o modulo ArchLinux no rodin via PC
 # uso: uninstall.sh [--serial SERIAL] [--purge] [--yes]
-#   --purge  tambem apaga /data/arch (dados do chroot); pede confirmacao ou --yes
+
 set -euo pipefail
 
 SERIAL=""; PURGE=0; YES=0
@@ -10,8 +10,8 @@ usage() {
   cat <<EOF
 uso: uninstall.sh [--serial SERIAL] [--purge] [--yes]
   --serial S   aparelho alvo
-  --purge      apaga tambem /data/arch (dados do chroot)
-  --yes        nao pergunta (junto com --purge)
+
+
 EOF
 }
 while [ $# -gt 0 ]; do
@@ -24,16 +24,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ "$PURGE" = 1 ] && [ "$YES" != 1 ]; then
-  if [ ! -t 0 ]; then
-    dief "--purge apaga /data/arch (dados do chroot); confirme com --yes"
-  fi
-  read -r -p "apagar /data/arch (dados do chroot)? [s/N] " ans
-  case "$ans" in
-    s|S|sim|SIM|y|Y) YES=1 ;;
-    *) echo "uninstall: cancelado"; exit 1 ;;
-  esac
-fi
+[ "$PURGE" = 0 ] || dief "purge bloqueado para proteger /data/arch"
 
 command -v adb >/dev/null 2>&1 || dief "adb nao encontrado no PATH"
 if [ -n "$SERIAL" ]; then
@@ -49,11 +40,4 @@ else
 fi
 ADB=(adb -s "$SERIAL")
 
-"${ADB[@]}" shell "su -c 'rm -f /data/adb/arch-enter /data/data/com.termux/files/home/.termux/shell'" >/dev/null
-"${ADB[@]}" shell "su -c 'rm -rf /data/adb/modules/ArchLinux'" >/dev/null
-if [ "$PURGE" = 1 ] && [ "$YES" = 1 ]; then
-  "${ADB[@]}" shell "su -c 'rm -rf /data/arch'" >/dev/null
-  echo "uninstall: modulo + wrapper + /data/arch removidos"
-else
-  echo "uninstall: modulo e wrapper removidos; /data/arch preservado"
-fi
+"${ADB[@]}" shell "su -c 'sh /data/adb/modules/ArchLinux/bin/arch-install uninstall'" || dief "motor ausente ou desinstalacao falhou; dados preservados"

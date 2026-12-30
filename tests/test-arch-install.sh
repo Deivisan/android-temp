@@ -160,6 +160,22 @@ grep -q OFFICIAL_ROOTFS_SHA256 "$T/refused"
 echo "OFFICIAL_ROOTFS_SHA256=$SHA" >> "$T/config.env"
 AI_ROOT="$T/official" sh "$ENGINE" install --source official >/dev/null
 grep -q 'tar -xzpf .*arch-rootfs.tar.gz' "$T/log/tar.log" || { tail -1 "$T/log/tar.log"; exit 1; }
+# Sem curl funcional: BusyBox só é aceitável com hash fixado no módulo.
+mkdir -p "$AI_ADB/ksu/bin"
+cat > "$AI_ADB/ksu/bin/busybox" <<'X'
+#!/bin/sh
+[ "$1" = wget ] && [ "$2" = -O ] || exit 1
+cp "$FAKE_TAR" "$3"
+X
+chmod +x "$AI_ADB/ksu/bin/busybox"
+FAKE_CURL_FAIL=1 AI_ROOT="$T/bb" sh "$ENGINE" install --source release >/dev/null || { echo 'FAIL: sem curl'; exit 1; }
+[ -d "$T/bb/usr" ]
+echo 'TERMUX_APK_URL=https://example.invalid/termux.apk' >> "$T/config.env"
+if FAKE_PM_MAKES_TERMUX="$T/badapk" AI_TERMUX_DIR="$T/badapk" sh "$ENGINE" termux >/dev/null 2>&1; then echo 'FAIL: APK sem hash'; exit 1; fi
+[ ! -e "$T/badapk" ]
+echo "TERMUX_APK_SHA256=$SHA" >> "$T/config.env"
+FAKE_CURL_FAIL=1 FAKE_PM_MAKES_TERMUX="$T/goodapk" AI_TERMUX_DIR="$T/goodapk" sh "$ENGINE" termux >/dev/null
+[ -f "$T/goodapk/files/home/.termux/shell" ]
 # (a) instala local
 out=$(sh "$ENGINE" install --source local "$FAKE_TAR" 2>&1)
 [ -d "$AI_ROOT/usr" ]
@@ -333,8 +349,9 @@ set -e
 [ "$rc" != 0 ]
 [ -d "$AI_ROOT" ]
 [ -f "$AI_TERMUX_DIR/files/home/.termux/shell" ]
-sh "$ENGINE" uninstall --purge --yes >/dev/null
-[ ! -e "$AI_ROOT" ]
+if sh "$ENGINE" uninstall --purge --yes >/dev/null 2>&1; then exit 1; fi
+[ -d "$AI_ROOT" ]
+sh "$ENGINE" uninstall >/dev/null
 [ ! -e "$AI_TERMUX_DIR/files/home/.termux/shell" ]
 [ ! -e "$AI_TARGET_MODDIR" ]
 [ ! -e "$AI_ADB/arch-enter" ]

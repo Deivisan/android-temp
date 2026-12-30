@@ -6,7 +6,7 @@
 #                        [--module-from DIR] [--pubkey FILE]
 #   arch-install termux [--apk FILE]
 #   arch-install key add FILE
-#   arch-install uninstall [--purge --yes]
+#   arch-install uninstall
 #
 # Progresso: $AI_TMP/arch-install.status (stage=, pct=, msg=, rc=)
 # Lock:       $AI_TMP/arch-install.lock (mkdir atomico + pid)
@@ -144,6 +144,18 @@ make_chroot_private() {
   awk -v r="$R/" 'index($5,r)==1 && / shared:/ {exit 1}' "$_mounts"
 }
 
+# O wget do BusyBox KSU pode não validar TLS. Nunca confiar em hash vindo da rede.
+download_verified() {
+  case "$1" in https://*) ;; *) warn "URL exige HTTPS"; return 1 ;; esac
+  [ "${#3}" = 64 ] || { warn "SHA256 obrigatorio"; return 1; }
+  case "$3" in *[!0-9a-f]*) return 1 ;; esac
+  if ! command -v curl >/dev/null 2>&1 || ! curl -fsSL --retry 3 -o "$2" "$1"; then
+    [ -x "$ADB/ksu/bin/busybox" ] || { warn "sem downloader: use PC e --local"; return 1; }
+    "$ADB/ksu/bin/busybox" wget -O "$2" "$1" || return 1
+  fi
+  _got=$(sha256sum "$2" | awk '{print $1}')
+  [ "$_got" = "$3" ] || { warn "sha256 nao confere"; return 1; }
+}
 cmd_install() {
   _src=auto; _local=""; _force=0; _module_from=""; _pubkey=""
   while [ $# -gt 0 ]; do
@@ -175,7 +187,7 @@ cmd_install() {
 
   if [ -d "$R/usr" ] && [ "$_force" != 1 ]; then
     write_status error 0 "ja instalado (use --force para reextrair por cima)" 2
-    printf 'arch-install: chroot ja instalado em %s (use --force para reextrair por cima sem apagar dados; para reinstalar limpo: uninstall --purge --yes)\n' "$R" >&2
+    printf 'arch-install: chroot ja instalado em %s (use --force para reextrair por cima sem apagar dados)\n' "$R" >&2
     exit 2
   fi
 
@@ -209,14 +221,8 @@ cmd_install() {
       *) _tar="$TMPD/arch-rootfs.tar" ;;
     esac
     rm -f "$_tar.part"
-    if ! curl -fsSL --retry 3 -o "$_tar.part" "$_url"; then
-      rm -f "$_tar.part"; die "download falhou ($_url)"
-    fi
-    if [ -n "$_sha" ]; then
-      write_status verify 55 "conferindo sha256"
-      _got=$(sha256sum "$_tar.part" | awk '{print $1}')
-      if [ "$_got" != "$_sha" ]; then rm -f "$_tar.part"; die "sha256 nao confere (got=$_got want=$_sha)"; fi
-      say "sha256 ok ($_got)"
+    if ! download_verified "$_url" "$_tar.part" "$_sha"; then
+      rm -f "$_tar.part"; die "download ou sha256 falhou ($_url)"
     fi
     mv -f "$_tar.part" "$_tar" || die "nao consegui mover o tarball baixado"
   fi
@@ -297,11 +303,14 @@ cmd_termux() {
     load_config
     if [ -z "$_apk" ] && [ -n "${TERMUX_APK_URL:-}" ]; then
       mkdir -p "$TMPD" 2>/dev/null
-      if curl -fsSL --retry 3 -o "$TMPD/termux.apk" "$TERMUX_APK_URL"; then _apk="$TMPD/termux.apk"; fi
+      _apk="$TMPD/termux.$$.apk"
+      if ! download_verified "$TERMUX_APK_URL" "$_apk" "${TERMUX_APK_SHA256:-}"; then
+        rm -f "$_apk"; warn "download ou SHA256 do Termux falhou"; return 1
+      fi
     fi
     if [ -n "$_apk" ] && [ -f "$_apk" ]; then
       pm install -r "$_apk" >/dev/null 2>&1 || warn "pm install falhou (build de outro canal? mantido)"
-      rm -f "$TMPD/termux.apk" 2>/dev/null
+      if [ "$_apk" = "$TMPD/termux.$.apk" ]; then rm -f "$_apk"; fi
     fi
   fi
   if [ ! -d "$TERMUX" ]; then
@@ -356,10 +365,7 @@ cmd_uninstall() {
       *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
     esac
   done
-  if [ "$_purge" = 1 ] && [ "$_yes" != 1 ]; then
-    printf 'arch-install: --purge apaga %s (dados do chroot). Confirme com --yes\n' "$R" >&2
-    exit 2
-  fi
+  [ "$_purge" = 0 ] || { warn "purge bloqueado: preserve /data/arch"; return 2; }
   # devolve o Termux ao shell anterior (backup) ou remove o wrapper, sem tocar em dados
   if [ -f "$TERMUX/files/home/.termux/shell" ] && grep -q arch-enter "$TERMUX/files/home/.termux/shell" 2>/dev/null; then
     rm -f "$TERMUX/files/home/.termux/shell" 2>/dev/null
@@ -371,12 +377,7 @@ cmd_uninstall() {
   # desliga o sshd do chroot antes de remover o modulo (senao fica escutando ate o reboot)
   if [ -x "$MODDIR/bin/arch-sshd" ]; then sh "$MODDIR/bin/arch-sshd" stop >/dev/null 2>&1 || true; fi
   if [ -d "$TARGET" ]; then rm -rf "$TARGET" 2>/dev/null; fi
-  if [ "$_purge" = 1 ]; then
-    rm -rf "$R" 2>/dev/null
-    say "chroot removido ($R) + modulo + wrapper"
-  else
-    say "modulo e wrapper removidos; chroot preservado em $R"
-  fi
+  say "modulo e wrapper removidos; chroot preservado em $R"
   write_status idle 0 "desinstalado" 0 2>/dev/null || true
   return 0
 }
@@ -402,7 +403,7 @@ arch-install — instalador do chroot Arch Linux ARM (rodin)
   arch-install install [--source auto|release|official|local PATH] [--force] [--module-from DIR] [--pubkey FILE]
   arch-install termux [--apk FILE]
   arch-install key add FILE
-  arch-install uninstall [--purge --yes]
+  arch-install uninstall
 EOF
     exit 2
     ;;

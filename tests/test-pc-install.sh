@@ -175,7 +175,7 @@ exit 0
 X
 chmod 755 "$T/bin/adb"
 
-# (g) uninstall --purge sem --yes -> recusa; com --yes -> remove
+# (g) uninstall --purge bloqueado, inclusive com --yes
 : > "$LOG"
 set +e
 bash "$T/pkg/uninstall.sh" --purge </dev/null >/dev/null 2>&1; rc=$?
@@ -183,8 +183,8 @@ set -e
 [ "$rc" != 0 ]
 ! grep -q 'rm -rf /data/arch' "$LOG"
 : > "$LOG"
-bash "$T/pkg/uninstall.sh" --purge --yes >/dev/null 2>&1
-grep -q 'rm -rf /data/adb/modules/ArchLinux' "$LOG"
-grep -q 'rm -rf /data/arch' "$LOG"
-
+if bash "$T/pkg/uninstall.sh" --purge --yes >/dev/null 2>&1; then echo 'FAIL: permitiu purge'; exit 1; fi
+bash "$T/pkg/uninstall.sh" >/dev/null
+grep -q 'arch-install uninstall' "$LOG"
+if grep -q 'rm -rf /data/arch' "$LOG"; then exit 1; fi
 echo "PASS: pc/install.sh e uninstall.sh (adb fake: fluxo, unauthorized, update, --no-termux, --official, root, purge)"

@@ -1,4 +1,4 @@
-# uninstall.ps1 - remove o modulo ArchLinux (e opcionalmente o chroot) no rodin via PC (Windows)
+# uninstall.ps1 - remove o modulo ArchLinux no rodin via PC (Windows)
 # uso: uninstall.ps1 [-Serial SERIAL] [-Purge] [-Yes]
 param(
   [string]$Serial = "",
@@ -9,11 +9,7 @@ $ErrorActionPreference = "Stop"
 
 function Die([string]$m) { Write-Host "uninstall: $m" -ForegroundColor Red; exit 1 }
 
-if ($Purge -and -not $Yes) {
-  $ans = Read-Host "apagar /data/arch (dados do chroot)? [s/N]"
-  if ($ans -notmatch "^(s|sim|y|yes)$") { Write-Host "uninstall: cancelado"; exit 1 }
-  $Yes = $true
-}
+if ($Purge) { Die "purge bloqueado para proteger /data/arch" }
 
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) { Die "adb nao encontrado no PATH" }
 
@@ -37,11 +33,6 @@ if (-not $Serial) {
   if ($p[1] -ne "device") { Die "aparelho $Serial em estado '$($p[1])'" }
 }
 
-$null = Run-Adb shell "su -c 'rm -f /data/adb/arch-enter /data/data/com.termux/files/home/.termux/shell'"
-$null = Run-Adb shell "su -c 'rm -rf /data/adb/modules/ArchLinux'"
-if ($Purge -and $Yes) {
-  $null = Run-Adb shell "su -c 'rm -rf /data/arch'"
-  Write-Host "uninstall: modulo + wrapper + /data/arch removidos"
-} else {
-  Write-Host "uninstall: modulo e wrapper removidos; /data/arch preservado"
-}
+$r = Run-Adb shell "su -c 'sh /data/adb/modules/ArchLinux/bin/arch-install uninstall'"
+if ($r.Code -ne 0) { Die "motor ausente ou desinstalacao falhou: $($r.Text)" }
+Write-Host $r.Text
