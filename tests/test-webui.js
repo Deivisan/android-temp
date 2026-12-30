@@ -15,7 +15,7 @@ assert(scripts.length === 1, "esperado exatamente 1 <script>, tem " + scripts.le
 assert(!/<script\b[^>]*\bsrc\s*=/i.test(html), "script externo (src=) nao permitido");
 assert(!/\b(?:src|href)\s*=\s*["']https?:/i.test(html), "asset externo http nao permitido");
 
-for (const id of ["btn-install", "btn-termux", "inst-badge", "inst-bar", "inst-bar-fill", "inst-msg"]) {
+for (const id of ["btn-install", "btn-shell", "inst-badge", "inst-bar", "inst-bar-fill", "inst-msg"]) {
   assert(html.includes('id="' + id + '"'), "falta id=" + id);
 }
 assert(html.includes("arch-install"), "falta arch-install no HTML");
@@ -43,9 +43,11 @@ const win = {ksu:{exec(cmd,opts,cb){
 }}};
 const source = m[1].split("/* ---------- boot ---------- */")[0] + "})();";
 new Function("window","document","setTimeout","clearTimeout","setInterval",source)(win,{querySelector:el},()=>1,()=>{},()=>1);
-await handlers["#btn-termuxclick"]();
-assert(calls.filter(c=>c.includes("arch-install") && c.includes(" termux")).length===1, "Termux deve executar uma vez");
-assert(el("#toast").className.includes("bad"), "Termux deve exibir rc de erro, não status anterior");
+assert(!html.includes('id="btn-termux"'), "painel padrão não deve oferecer sideload de APK");
+el("#cmd").value="id -u";
+await handlers["#btn-runclick"]();
+assert(calls.some(c=>c.includes("arch-enter") && c.includes("id -u")), "executar diretamente no Arch");
+assert(!calls.some(c=>/com\.termux|arch-install termux|pm install/.test(c)), "painel deve funcionar sem Termux");
 await handlers["#ob-btnclick"]();
 assert(el("#ob-btn").disabled && !calls.some(c=>c.endsWith("openbotctl on")), "OpenBot ausente não pode oferecer ligar");
 win.ksu.exec = (cmd,opts,cb) => {
@@ -55,4 +57,8 @@ win.ksu.exec = (cmd,opts,cb) => {
 await handlers["#ob-btnclick"]();
 assert(calls.filter(c=>c.endsWith("openbotctl on")).length===1, "OpenBot instalado: executar uma vez");
 assert(el("#toast").textContent.includes("OpenBot: falha"), "OpenBot deve exibir falha");
+await handlers["#btn-logsclick"]();
+assert(calls.some(c=>c.includes("install.log")), "Logs deve incluir a instalação");
+await handlers["#btn-installclick"]();
+assert(calls.some(c=>c.includes("nohup") && c.includes("install.log") && !c.includes(">/dev/null 2>&1")), "não descartar stderr do instalador");
 console.log("PASS: webui v1.4.1 (1 script inline, ids do instalador, JS valido) + service.sh guarda");

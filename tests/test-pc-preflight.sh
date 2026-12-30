@@ -53,7 +53,9 @@ printf '%s\n' "$out" | grep -q 'preflight: OK para instalar'
 printf '%s\n' "$out" | grep -q 'aparelho rodin'
 printf '%s\n' "$out" | grep -q 'su ativo: uid=0'
 printf '%s\n' "$out" | grep -q 'ksud em /data/adb/ksud'
-printf '%s\n' "$out" | grep -q 'bootstrap do Termux ja extraido'
+if grep -q 'bootstrap do Termux' <<< "$out"; then echo 'FAIL: Termux não solicitado'; exit 1; fi
+extra=$(bash "$REPO/pc/preflight.sh" --with-termux --serial 5T5LX8MJAMKZMZE6)
+grep -q 'bootstrap do Termux ja extraido' <<< "$extra"
 printf '%s\n' "$out" | grep -q 'somente leitura'
 
 # aviso: Android diferente de 17 nao bloqueia, mas avisa

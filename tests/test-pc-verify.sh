@@ -23,7 +23,7 @@ case "$cmd" in
       *"hostname"*) echo "KAZUMA" ;;
       *"arch-install.status"*) if [ "${FAKE_IDLE:-0}" = 1 ]; then echo stage=idle; echo rc=0; exit; fi; printf 'stage=done\npct=100\nmsg=ok\nrc=0\n' ;;
       *"test -x /data/arch/usr/bin/zsh"*"test -x /data/arch/root/.local/bin/OpenCode-Rodin"*"test -e /data/arch/root/.local/bin/opencode"*) echo sim ;;
-      *".termux/shell"*) echo sim ;;
+      *".termux/shell"*) if [ "${FAKE_NO_TERMUX:-0}" = 1 ]; then echo nao; else echo sim; fi ;;
       *"arch-sshd status"*) echo "arch-sshd: RODANDO (pid 55)"; if [ "${FAKE_NO_LISTEN:-0}" = 1 ]; then echo 'porta 2222: nao encontrada'; else echo 'porta 2222: ESCUTANDO'; fi ;;
       *"getenforce"*) echo "Permissive" ;;
       *) echo ok ;;
@@ -47,4 +47,6 @@ if FAKE_NO_LISTEN=1 bash "$REPO/pc/verify.sh" >/dev/null; then echo "FAIL: aceit
 if FAKE_IDLE=1 bash "$REPO/pc/verify.sh" >/dev/null; then echo "FAIL: aceitou instalacao sem done"; exit 1; fi
 out=$(FAKE_IDLE=1 bash "$REPO/pc/verify.sh" --health)
 grep -q 'saude atual' <<< "$out"
+FAKE_NO_TERMUX=1 bash "$REPO/pc/verify.sh" >/dev/null
+if FAKE_NO_TERMUX=1 bash "$REPO/pc/verify.sh" --with-termux >/dev/null; then echo "FAIL: integração solicitada não foi verificada"; exit 1; fi
 echo "PASS: pc/verify.sh (adb fake: tudo verde + falha detectada)"

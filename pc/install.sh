@@ -2,7 +2,7 @@
 # install.sh — instalador do Arch Linux ARM (chroot) no rodin via PC (adb + su)
 #
 # uso: install.sh [--serial SERIAL] [--official] [--local TARBALL] [--module-zip ZIP]
-#                 [--no-termux] [--no-module]
+#                 [--with-termux|--no-termux] [--no-module]
 #   --official   baixa o tarball oficial da ArchLinuxARM e aplica o adapt no aparelho
 #   --local TAR   usa um tarball local (rootfs nosso ou oficial) em vez de baixar
 #   --module-zip  instala o modulo KernelSU via "ksud module install ZIP" (sideload)
@@ -16,16 +16,17 @@ MODULE=$ROOT/module/ArchLinux
 APPS=$ROOT/apps
 CONFIG=$MODULE/config.env
 
-SERIAL=""; OFFICIAL=0; LOCAL=""; NO_TERMUX=0; NO_MODULE=0; KEY="$HOME/.ssh/rodin_arch"; MODULE_ZIP=""
+SERIAL=""; OFFICIAL=0; LOCAL=""; NO_TERMUX=1; NO_MODULE=0; KEY="$HOME/.ssh/rodin_arch"; MODULE_ZIP=""
 
 dief() { echo "install: $*" >&2; exit 1; }
 usage() {
   cat <<EOF
-uso: install.sh [--serial SERIAL] [--official] [--local TARBALL] [--module-zip ZIP] [--no-termux] [--no-module]
+uso: install.sh [--serial SERIAL] [--official] [--local TARBALL] [--module-zip ZIP] [--with-termux|--no-termux] [--no-module]
   --serial S     aparelho alvo (quando ha mais de um no adb)
   --official     usa o tarball oficial da ArchLinuxARM (fallback) + adapt
   --local TAR    usa um tarball local (enviado por adb)
   --module-zip Z instala o modulo KernelSU via ksud module install (zip do release)
+  --with-termux  opcional: instala APKs do Termux e configura a ponte (requer root para o app)
   --no-termux    nao mexe nos APKs do Termux
   --no-module    nao reinstala o modulo (usa o que ja esta em /data/adb/modules)
 EOF
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
     --official) OFFICIAL=1; shift ;;
     --local) LOCAL=${2:-}; shift 2 ;;
     --module-zip) MODULE_ZIP=${2:-}; shift 2 ;;
+    --with-termux) NO_TERMUX=0; shift ;;
     --no-termux) NO_TERMUX=1; shift ;;
     --no-module) NO_MODULE=1; shift ;;
     -h|--help) usage; exit 0 ;;

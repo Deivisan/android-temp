@@ -8,8 +8,8 @@ trap 'rm -rf -- "$d"' EXIT
 cp -a module/ArchLinux "$d/mod"
 # O RC online acompanha o canal estável quando houver versão superior.
 cp -a "$d/mod" "$d/lite"
-sed -i -e 's/^version=.*/version=1.5.0-lite.rc3/' \
-  -e 's/^versionCode=.*/versionCode=10493/' "$d/lite/module.prop"
+sed -i -e 's/^version=.*/version=1.5.0-lite.rc4/' \
+  -e 's/^versionCode=.*/versionCode=10494/' "$d/lite/module.prop"
 (cd "$d/lite" && zip -qr "$d/lite.zip" .)
 test "$(stat -c %s "$d/lite.zip")" -le 31457280
 unzip -tq "$d/lite.zip"
@@ -19,14 +19,14 @@ mkdir "$d/mod/payload"
 cp --reflink=auto "out/${ROOTFS_URL##*/}" "$d/mod/payload/rootfs.tar.gz"
 cp --reflink=auto "out/${TERMUX_APK_URL##*/}" "$d/mod/payload/termux.apk"
 printf '\nOFFLINE=1\n' >> "$d/mod/config.env"
-sed -i -e '/^updateJson=/d' -e 's/^version=.*/version=1.5.0-full.rc3/' \
-  -e 's/^versionCode=.*/versionCode=10493/' \
-  -e 's/^name=.*/name=Arch Linux (Full offline RC3)/' \
-  -e 's/^description=.*/description=POCO X7 Pro (rodin) - Arch e Termux offline. Reinicie e abra a WebUI. Atualizacao manual. Nao e ZIP de recovery./' "$d/mod/module.prop"
+sed -i -e '/^updateJson=/d' -e 's/^version=.*/version=1.5.0-full.rc4/' \
+  -e 's/^versionCode=.*/versionCode=10494/' \
+  -e 's/^name=.*/name=Arch Linux (Full offline RC4)/' \
+  -e 's/^description=.*/description=POCO X7 Pro (rodin) - Arch offline com console WebUI, sem depender do Termux. Reinicie e abra a WebUI. Atualizacao manual. Nao e ZIP de recovery./' "$d/mod/module.prop"
 (cd "$d/mod" && zip -0qr "$d/full.zip" .)
 bash tests/check-full.sh "$d/full.zip" "$d/lite.zip"
-mv "$d/lite.zip" out/ArchLinux-Lite-v1.5.0-rc3.zip
-sha256sum out/ArchLinux-Lite-v1.5.0-rc3.zip
-dest=out/ArchLinux-Full-v1.5.0-rc3.zip
+mv "$d/lite.zip" out/ArchLinux-Lite-v1.5.0-rc4.zip
+sha256sum out/ArchLinux-Lite-v1.5.0-rc4.zip
+dest=out/ArchLinux-Full-v1.5.0-rc4.zip
 mv "$d/full.zip" "$dest"
 sha256sum "$dest"

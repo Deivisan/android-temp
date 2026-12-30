@@ -10,6 +10,7 @@ done
 grep -Fq 'Run-Adb push $Local $LocalDevice' pc/install.ps1 || { echo 'FAIL: destino fixo'; exit 1; }
 grep -Fq 'tar.gz' pc/install.ps1
 grep -Fq 'tar.zst' pc/install.ps1
+test "$(grep -Fc 'if ($WithTermux -and -not $NoTermux)' pc/install.ps1)" = 2 || { echo "FAIL: Termux sem opt-in"; exit 1; }
 ins=$(cat pc/install.ps1)
 uni=$(cat pc/uninstall.ps1)
 

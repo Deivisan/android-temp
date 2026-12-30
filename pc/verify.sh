@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # verify.sh — criterios de aceite do Arch/Kazuma no rodin via adb (exit 0 = tudo verde)
-# uso: verify.sh [--serial SERIAL] [--health]
+# uso: verify.sh [--serial SERIAL] [--health] [--with-termux]
 set -euo pipefail
-SERIAL=""; HEALTH=0
+SERIAL=""; HEALTH=0; WITH_TERMUX=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --with-termux) WITH_TERMUX=1; shift ;;
     --health) HEALTH=1; shift ;;
     --serial) SERIAL=${2:-}; shift 2 ;;
-    -h|--help) echo "uso: verify.sh [--serial SERIAL] [--health]"; exit 0 ;;
+    -h|--help) echo "uso: verify.sh [--serial SERIAL] [--health] [--with-termux]"; exit 0 ;;
     *) echo "verify: opcao desconhecida: $1" >&2; exit 2 ;;
   esac
 done
@@ -48,8 +49,10 @@ fi
 out=$(sh_su 'test -x /data/arch/usr/bin/zsh && test -x /data/arch/root/.local/bin/OpenCode-Rodin && test -e /data/arch/root/.local/bin/opencode && echo sim' || true)
 case "$out" in *sim*) ok "zsh e OpenCode-Rodin/opencode no chroot";; *) fail "zsh/OpenCode ausentes no chroot";; esac
 
-out=$(sh_su 'S=/data/data/com.termux/files/home/.termux/shell; if [ -f $S ] && [ ! -L $S ] && [ "$(stat -c %a $S)" = 2755 ] && grep -q arch-enter $S && [ -f /data/data/com.termux/files/home/.hushlogin ]; then echo sim; else echo nao; fi' || true)
-case "$out" in *sim*) ok "wrapper do Termux (arquivo 2755 + arch-enter + hushlogin)";; *) fail "wrapper do Termux incompleto: '$out'";; esac
+if [ "$WITH_TERMUX" = 1 ]; then
+  out=$(sh_su 'S=/data/data/com.termux/files/home/.termux/shell; if [ -f $S ] && [ ! -L $S ] && [ "$(stat -c %a $S)" = 2755 ] && grep -q arch-enter $S && [ -f /data/data/com.termux/files/home/.hushlogin ]; then echo sim; else echo nao; fi' || true)
+  case "$out" in *sim*) ok "wrapper do Termux (arquivo 2755 + arch-enter + hushlogin)";; *) fail "wrapper do Termux incompleto: '$out'";; esac
+fi
 
 out=$(sh_su 'sh /data/adb/modules/ArchLinux/bin/arch-sshd status' || true)
 if grep -q '^arch-sshd: RODANDO ' <<< "$out" && grep -qx 'porta 2222: ESCUTANDO' <<< "$out"; then

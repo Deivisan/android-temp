@@ -1,9 +1,10 @@
 # install.ps1 - instalador do Arch Linux ARM (chroot) no rodin via PC (Windows + adb + su)
-# uso: install.ps1 [-Serial SERIAL] [-Official] [-Local TARBALL] [-NoTermux] [-NoModule]
+# uso: install.ps1 [-Serial SERIAL] [-Official] [-Local TARBALL] [-WithTermux] [-NoTermux] [-NoModule]
 param(
   [string]$Serial = "",
   [switch]$Official,
   [string]$Local = "",
+  [switch]$WithTermux,
   [switch]$NoTermux,
   [switch]$NoModule
 )
@@ -68,7 +69,7 @@ function Install-Apk([string]$pkg, [string]$file) {
     Write-Host "install: aviso: falha ao instalar $pkg : $($r.Text)" -ForegroundColor Yellow
   }
 }
-if (-not $NoTermux) {
+if ($WithTermux -and -not $NoTermux) {
   $null = Run-Adb shell "pm list packages"
   Install-Apk "com.termux" (Join-Path $Apps "termux-0.119.0-beta.3-arm64.apk")
   Install-Apk "com.termux.api" (Join-Path $Apps "termux-api-0.54.1.apk")
@@ -123,7 +124,7 @@ $r = Run-Adb shell "su -c 'sh $AINST $ArgsList'"
 if ($r.Text) { Write-Host $r.Text }
 if ($r.Code -ne 0) { Die "arch-install falhou (veja a saida acima)" }
 
-if (-not $NoTermux) {
+if ($WithTermux -and -not $NoTermux) {
   $r = Run-Adb shell "su -c 'sh $AINST termux'"
   if ($r.Text) { Write-Host $r.Text }
   if ($r.Code -ne 0) { Die "wrapper do Termux nao aplicado" }

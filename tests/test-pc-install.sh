@@ -61,6 +61,8 @@ LOG="$T/adb.log"
 : > "$LOG"
 echo tarball > "$T/rootfs.tar.gz"
 out=$(bash "$T/pkg/install.sh" --local "$T/rootfs.tar.gz" 2>&1)
+if grep -Eq "install -r|arch-install termux|com.termux" "$LOG"; then echo "FAIL: sideload padrão"; exit 1; fi
+out=$(bash "$T/pkg/install.sh" --with-termux --local "$T/rootfs.tar.gz" 2>&1)
 grep -q 'push .*module/ArchLinux /data/local/tmp/' "$LOG"
 grep -q -- '--module-from /data/local/tmp/ArchLinux --pubkey /data/local/tmp/rodin_arch.pub' "$LOG"
 grep -q -- '--source local /data/local/tmp/rootfs-local.tar.gz' "$LOG"
@@ -107,12 +109,12 @@ set -e
 
 # (c) termux ja presente -> ainda tenta install -r (update)
 : > "$LOG"
-FAKE_TERMUX_PRESENT=1 bash "$T/pkg/install.sh" --local "$T/rootfs.tar.gz" >/dev/null 2>&1
+FAKE_TERMUX_PRESENT=1 bash "$T/pkg/install.sh" --with-termux --local "$T/rootfs.tar.gz" >/dev/null 2>&1
 grep -q 'install -r .*termux-0.119.0-beta.3-arm64.apk' "$LOG"
 
 # (c2) assinatura diferente -> avisa e segue (exit 0)
 : > "$LOG"
-out=$(FAKE_SIG_MISMATCH=1 bash "$T/pkg/install.sh" --local "$T/rootfs.tar.gz" 2>&1); rc=$?
+out=$(FAKE_SIG_MISMATCH=1 bash "$T/pkg/install.sh" --with-termux --local "$T/rootfs.tar.gz" 2>&1); rc=$?
 [ "$rc" = 0 ]
 echo "$out" | grep -qi 'outro canal'
 

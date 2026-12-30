@@ -1,9 +1,25 @@
 #!/system/bin/sh
-# customize.sh — roda dentro do instalador do ksud (KernelSU Next / BakaSU) apos extrair o zip.
-# O installer.sh extrai tudo 0644/0755 por diretorio e nao preserva o +x de bin/* e *.sh;
-# sem isso o wrapper do Termux (/data/adb/arch-enter) morre com Permission denied.
-# NAO pedimos hot install: a politica SELinux (sepolicy.rule) so deve ser carregada no boot.
-ui_print "- Ajustando permissoes dos scripts"
-chmod 755 "$MODPATH/bin/"* 2>/dev/null
-chmod 755 "$MODPATH"/*.sh 2>/dev/null
-true
+# KernelSU executa este arquivo depois da extração. A política entra apenas no boot.
+edition=Lite
+grep -qx 'OFFLINE=1' "$MODPATH/config.env" && edition=Full
+ui_print "  /\   Arch Linux ARM · $edition"
+ui_print " /__\  Vamos preparar seu terminal!"
+ui_print "[1/3] Conferindo o módulo e a WebUI"
+for part in config.env bin/arch-install bin/adapt bin/arch-enter bin/archctl bin/arch-sshd webroot/index.html service.sh post-fs-data.sh; do
+  [ -s "$MODPATH/$part" ] || abort "[E01] Ausente ou vazio: $part. Baixe o ZIP novamente."
+done
+ui_print "[2/3] Preparando os comandos do chroot e do SSH"
+chmod 755 "$MODPATH/bin/"* "$MODPATH"/*.sh || abort "[E02] Não foi possível ativar os scripts do módulo."
+if [ "$edition" = Full ]; then
+  for part in payload/rootfs.tar.gz payload/termux.apk; do
+    [ -s "$MODPATH/$part" ] || abort "[E03] Full incompleta: $part"
+  done
+  ui_print "[3/3] Arch incluído. APK opcional, sem instalação automática. A WebUI verificará os arquivos."
+else
+  ui_print "[3/3] Lite pronta. Use Wi-Fi para baixar o Arch (~955 MB)."
+fi
+ui_print "Módulo pronto! Reinicie e abra a WebUI."
+ui_print "Novo? Instalar Arch > Usar console. Já usa Arch? Reparar."
+ui_print "Zsh, Git, OpenSSH e OpenCode entram na etapa do Arch."
+ui_print "Se algo falhar, abra Logs e informe a etapa e o erro."
+ui_print "Módulo por Deivison Santana"

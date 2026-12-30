@@ -20,7 +20,17 @@ credencial vem embutida.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## Instalar pelo módulo (WebUI do KernelSU — **sem PC**)
+## RC4 — Arch sem Termux
+
+Na branch `feat/rodin-full`, gere os ZIPs com `bash scripts/build-full.sh` (requer os payloads da Full em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
+
+1. No Android, instale o ZIP Lite (online) ou Full (offline) pelo KernelSU e reinicie.
+2. Abra a WebUI → **Instalar Arch**. Se já houver um Arch, use **Reparar Arch**.
+3. Toque em **Usar console**, digite `id -u` e toque em **Rodar**. A resposta esperada é `0`. São comandos individuais como root, não um terminal interativo. Para sessões persistentes, configure uma chave SSH e conecte pela porta 2222.
+
+O fluxo padrão não instala APKs. A Full ainda inclui o APK base para uso opcional. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
+
+## Versão estável 1.4.1 — instalar pelo módulo (WebUI do KernelSU — **sem PC**)
 
 1. Baixe `ArchLinux-module-v1.4.1.zip` da [release v1.4.1](../../releases/tag/v1.4.1).
 2. KernelSU Next → **Módulos** → **Instalar de um arquivo** → escolha o zip.
@@ -30,7 +40,7 @@ credencial vem embutida.
 5. Abra o Termux → autorize o pedido de root do KernelSU (uma vez) → ele entra **direto**
    no Arch, com tudo montado e sem banner.
 
-## Instalar pelo PC (Linux ou Windows)
+## Versão estável 1.4.1 — instalar pelo PC (Linux ou Windows)
 
 1. Baixe `pc-installer-v1.4.1.zip`, extraia.
 2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
@@ -128,8 +138,7 @@ o `update.json` (commit no `main`).
 
 ## Instalar por agente de IA (clone do repo)
 
-Clone o repo num agente com `adb` no PC; o aparelho já tem root (KernelSU Next/BakaSU) e
-Termux instalado. O playbook completo (comandos, critérios de aceite, todos os erros
+Clone o repo num agente com `adb` no PC; o aparelho já tem root (KernelSU Next/BakaSU). O playbook completo (comandos, critérios de aceite, todos os erros
 medidos e correções, regras de segurança) está em **[`AGENTS.md`](AGENTS.md)**. Resumo:
 
 ```sh
@@ -140,11 +149,7 @@ bash pc/install.sh --module-zip out/ArchLinux-module-v1.4.1.zip
 bash pc/verify.sh
 ```
 
-O `install.sh` é auto-suficiente: baixa APKs que faltarem do release (URLs em
-`config.env`), instala o módulo KSU via `ksud module install` (ou copia `module/ArchLinux`),
-extrai o rootfs adaptado, aplica `adapt`/`repair`, instala a chave SSH, e o wrapper do
-Termux funciona tanto com bootstrap novo quanto com Termux já usado (troca só o login
-shell, preservando os dados).
+Nesta branch, `pc/install.sh` instala o módulo, configura o Arch e a chave SSH. A integração com Termux é opcional.
 
 ```
 module/ArchLinux/     módulo KSU v1.4.1 (archctl, arch-enter, arch-install, adapt,

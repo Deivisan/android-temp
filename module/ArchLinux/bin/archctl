@@ -478,17 +478,7 @@ do_doctor() {
   fi
   sec_end
 
-  sec_begin "termux"
-  W=/data/data/com.termux/files/home/.termux/shell
-  if [ -e "$W" ]; then
-    if grep -q 'arch-enter' "$W" 2>/dev/null; then
-      ok "~/.termux/shell aponta para o Arch"
-    else
-      warn "~/.termux/shell nao aponta para o Arch (sessao abre no Termux)"
-    fi
-  else
-    warn "~/.termux/shell ausente"
-  fi
+  sec_begin "entrada no Arch"
   if [ -e /data/adb/arch-enter ]; then ok "atalho /data/adb/arch-enter"; else warn "atalho /data/adb/arch-enter ausente"; fi
   sec_end
 

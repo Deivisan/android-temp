@@ -105,7 +105,7 @@
     <div class="inst-msg" id="inst-msg">verificando…</div>
     <div class="row">
       <button class="primary" id="btn-install">Instalar Arch</button>
-      <button id="btn-termux">Instalar Termux</button>
+      <button id="btn-shell" disabled>Usar console</button>
     </div>
   </section>
 
@@ -131,19 +131,19 @@
   </section>
 
   <div class="row">
-    <button class="primary" id="btn-repair">Reparar</button>
+    <button class="primary" id="btn-repair" disabled>Reparar</button>
     <button id="btn-logs">Logs</button>
   </div>
 
   <section class="term">
     <div class="run">
-      <input id="cmd" placeholder="comando no chroot…" autocomplete="off" spellcheck="false" autocapitalize="off">
-      <button class="btn-run" id="btn-run">Rodar</button>
+      <input id="cmd" placeholder="Comando no Arch · ex.: id -u" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <button class="btn-run" id="btn-run" disabled>Rodar</button>
     </div>
     <pre id="out">pronto.</pre>
   </section>
 
-  <footer>ArchLinux · DeiviCel</footer>
+  <footer>Módulo por Deivison Santana</footer>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -275,7 +275,9 @@
     toast(res.errno === 0 ? 'ok' : 'erro ' + res.errno, res.errno === 0 ? 'ok' : 'bad');
   }
   $('#btn-repair').addEventListener('click', repairArch);
-  $('#btn-logs').addEventListener('click', function () { runCmd('sh ' + BIN + ' logs 40', 'archctl logs'); });
+  $('#btn-logs').addEventListener('click', function () {
+    runCmd('for f in ' + MOD + '/log/install.log ' + MOD + '/log/repair.log; do if [ -f "$f" ]; then echo "== ${f##*/} =="; tail -80 "$f"; fi; done; sh ' + BIN + ' logs 40', 'Instalação · Reparo · Boot');
+  });
   $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); openbotStatus(); });
   $('#btn-run').addEventListener('click', async function () {
     var input = $('#cmd'); var cmd = input.value.trim(); if (!cmd) return;
@@ -301,16 +303,17 @@
     return o;
   }
   function renderInstall(s, st) {
-    var installed = !!(s && s.installed);
+    var installed = !!(s && s.installed && s.state !== 'running');
     if (installed && st && st.stage === 'idle') { st = null; s.msg = ''; }
     var state = (s && s.state) || 'idle';
     var running = state === 'running';
-    $('#inst-dot').className = 'dot ' + (installed ? 'on' : (state === 'error' ? 'bad' : (running ? 'warn' : '')));
-    $('#inst-badge').textContent = installed ? 'instalado' : (state === 'error' ? 'erro' : (running ? 'instalando' : 'ausente'));
+    $('#inst-dot').className = 'dot ' + (state === 'error' ? 'bad' : (installed ? 'on' : (running ? 'warn' : '')));
+    $('#inst-badge').textContent = state === 'error' ? 'erro' : (installed ? 'instalado' : (running ? 'instalando' : 'ausente'));
     $('#btn-install').textContent = installed ? 'Reparar Arch' : 'Instalar Arch';
     $('#btn-install').disabled = running;
-    $('#btn-termux').disabled = running;
-    $('#btn-termux').textContent = (s && s.termux) ? 'Atualizar Termux' : 'Instalar Termux';
+    $('#btn-shell').disabled = !installed;
+    $('#btn-run').disabled = !installed;
+    $('#btn-repair').disabled = !installed;
     var pct = st && st.pct !== undefined ? Number(st.pct) : (running ? Number((s && s.pct) || 0) : (installed ? 100 : 0));
     if (isNaN(pct)) pct = 0;
     $('#inst-bar-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
@@ -354,22 +357,20 @@
     if (!s) { toast('Não foi possível verificar o Arch', 'bad'); return; }
     if (s.state === 'running') return;
     if (s.installed) return repairArch();
-    $('#btn-install').disabled = true; $('#btn-termux').disabled = true;
-    var result = await exec('nohup sh ' + AINST + ' install </dev/null >/dev/null 2>&1 &', 5000);
+    $('#btn-install').disabled = true;
+    var result = await exec('umask 077; mkdir -p ' + MOD + '/log || exit 1; nohup sh ' + AINST + ' install </dev/null >' + MOD + '/log/install.log 2>&1 &', 5000);
     if (result.errno !== 0) {
       toast('Erro ao iniciar: ' + result.stderr, 'bad');
-      $('#btn-install').disabled = false; $('#btn-termux').disabled = false;
+      $('#btn-install').disabled = false;
       return;
     }
     toast('Instalação iniciada…');
     setTimeout(refreshInstall, 1000);
     startInstallPoll();
   });
-  $('#btn-termux').addEventListener('click', async function () {
-    $('#btn-termux').disabled = true; $('#btn-install').disabled = true;
-    try {
-      await runCmd('sh ' + AINST + ' termux', 'arch-install termux', 300000);
-    } finally { await refreshInstall(); }
+  $('#btn-shell').addEventListener('click', function () {
+    $('#cmd').focus();
+    $('#cmd').scrollIntoView({block:'center'});
   });
   /* ---------- boot ---------- */
   refresh(); recursos(); openbotStatus(); refreshInstall();
