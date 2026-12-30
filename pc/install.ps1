@@ -123,9 +123,11 @@ $r = Run-Adb shell "su -c 'sh $AINST $ArgsList'"
 if ($r.Text) { Write-Host $r.Text }
 if ($r.Code -ne 0) { Die "arch-install falhou (veja a saida acima)" }
 
-$r = Run-Adb shell "su -c 'sh $AINST termux'"
-if ($r.Text) { Write-Host $r.Text }
-if ($r.Code -ne 0) { Write-Host "install: aviso: wrapper do Termux nao aplicado (Termux instalado?)" -ForegroundColor Yellow }
+if (-not $NoTermux) {
+  $r = Run-Adb shell "su -c 'sh $AINST termux'"
+  if ($r.Text) { Write-Host $r.Text }
+  if ($r.Code -ne 0) { Die "wrapper do Termux nao aplicado" }
+}
 
 # --- IP + comando ssh ---
 $ip = ""

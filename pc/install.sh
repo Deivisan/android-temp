@@ -65,6 +65,9 @@ ADB=(adb -s "$SERIAL")
 ROOTID=$("${ADB[@]}" shell 'su -c id' 2>&1 || true)
 printf '%s' "$ROOTID" | grep -q 'uid=0' || dief "sem root via su no aparelho (KernelSU Next/BakaSU ativo? autorize o popup do su no gerenciador)"
 echo "install: aparelho $SERIAL com root ok"
+if [ "$("${ADB[@]}" shell 'su -c "test -d /data/arch/usr && echo sim || echo nao"' | tr -d '\r' | tail -1)" = sim ]; then
+  dief "Arch ja instalado; use Reparar na WebUI. Reextracao automatica bloqueada."
+fi
 
 # Não executar como root binários graváveis por um app Android.
 if [ -z "$LOCAL" ] && [ "$OFFICIAL" = 0 ] && ! "${ADB[@]}" shell 'su -c "command -v curl"' >/dev/null 2>&1; then
@@ -183,10 +186,6 @@ else
   ARGS="install"
 fi
 ARGS="$ARGS --pubkey /data/local/tmp/rodin_arch.pub"
-# chroot ja existente: reextrai por cima com --force (preserva dados), em vez de recusar
-if [ "$("${ADB[@]}" shell 'su -c "test -d /data/arch/usr && echo sim || echo nao"' 2>/dev/null | tr -d '\r' | tail -1)" = sim ]; then
-  ARGS="$ARGS --force"
-fi
 if [ "$OFFICIAL" = 1 ]; then
   ARGS="$ARGS --source official"
 elif [ -n "$LOCAL_DEVICE" ]; then
@@ -196,7 +195,9 @@ fi
 echo "install: rodando o motor no aparelho ($ARGS)"
 "${ADB[@]}" shell "su -c 'sh $AINST $ARGS'" || dief "arch-install falhou (veja a saida acima)"
 
-"${ADB[@]}" shell "su -c 'sh $AINST termux'" || echo "install: aviso: wrapper do Termux nao aplicado (Termux instalado?)" >&2
+if [ "$NO_TERMUX" = 0 ]; then
+  "${ADB[@]}" shell "su -c 'sh $AINST termux'" || dief "wrapper do Termux nao aplicado"
+fi
 
 IP=$("${ADB[@]}" shell 'ip -4 route get 1.1.1.1' 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' | tr -d '\r')
 echo

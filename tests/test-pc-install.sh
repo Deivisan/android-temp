@@ -121,6 +121,7 @@ echo "$out" | grep -qi 'outro canal'
 bash "$T/pkg/install.sh" --no-termux --local "$T/rootfs.tar.gz" >/dev/null 2>&1
 ! grep -q ' install ' "$LOG"
 
+if grep -q 'arch-install termux' "$LOG"; then echo 'FAIL: --no-termux executou wrapper'; exit 1; fi
 # (e) --official -> --source official
 : > "$LOG"
 bash "$T/pkg/install.sh" --official >/dev/null 2>&1
