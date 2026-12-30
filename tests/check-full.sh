@@ -6,14 +6,30 @@ source module/ArchLinux/config.env
 unzip -tq "$zip"
 prop=$(unzip -p "$zip" module.prop)
 grep -qx 'id=ArchLinux' <<<"$prop"
-grep -qx 'version=1.5.0-full.rc1' <<<"$prop"
+grep -qx 'version=1.5.0-full.rc3' <<<"$prop"
 if grep -q '^updateJson=' <<<"$prop"; then exit 1; fi
 unzip -p "$zip" config.env | grep -x 'OFFLINE=1'
-for name in customize.sh bin/arch-install bin/adapt webroot/index.html; do
-  unzip -p "$zip" "$name" | cmp - "module/ArchLinux/$name"
+lite=${2:?ZIP Lite}
+for archive in "$zip" "$lite"; do
+  expected() {
+    (cd module/ArchLinux && find . -type f -printf '%P\n')
+    if [ "$archive" = "$zip" ]; then printf '%s\n' payload/rootfs.tar.gz payload/termux.apk; fi
+  }
+  diff -u <(expected | sort) <(unzip -Z1 "$archive" | grep -v '/$' | sort)
+  if unzip -Z1 "$archive" | grep -i '^META-INF/'; then exit 1; fi
+  while read -r name; do
+    case "$name" in module.prop|config.env|payload/*) continue ;; esac
+    unzip -p "$archive" "$name" | cmp - "module/ArchLinux/$name"
+  done < <(expected)
 done
+unzip -p "$lite" config.env | cmp - module/ArchLinux/config.env
+unzip -p "$zip" config.env | cmp - <(cat module/ArchLinux/config.env; printf '\nOFFLINE=1\n')
 for pair in "rootfs.tar.gz:$ROOTFS_SHA256" "termux.apk:$TERMUX_APK_SHA256"; do
   unzip -p "$zip" "payload/${pair%:*}" | sha256sum | grep -F "${pair#*:}"
 done
 test "$(stat -c %s "$zip")" -lt 2147483648
-echo PASS-FULL
+unzip -p "$lite" module.prop | grep -Fx 'version=1.5.0-lite.rc3'
+unzip -p "$lite" module.prop | grep '^updateJson=https://'
+if unzip -Z1 "$lite" | grep '^payload/'; then exit 1; fi
+
+echo PASS-FULL-LITE
