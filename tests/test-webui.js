@@ -32,4 +32,18 @@ assert(gi >= 0, "service.sh sem guarda de /data/arch/usr");
 assert(gi < svc.indexOf("repair --boot"), "guarda deve vir antes do archctl repair --boot");
 assert(gi < svc.indexOf("arch-sshd"), "guarda deve vir antes do arch-sshd");
 
+// Executa a ponte callback como no gerenciador. Não pode disparar o mesmo comando duas vezes.
+const handlers = {}, nodes = {}, calls = [];
+function el(id) {
+  return nodes[id] ||= { style:{}, classList:{add(){},remove(){}}, addEventListener(event,cb){handlers[id+event]=cb;} };
+}
+const win = {ksu:{exec(cmd,opts,cb){
+  calls.push(cmd);
+  if (cb) win[cb](cmd.endsWith(" termux") ? 7 : 0, "{}", "");
+}}};
+const source = m[1].split("/* ---------- boot ---------- */")[0] + "})();";
+new Function("window","document","setTimeout","clearTimeout","setInterval",source)(win,{querySelector:el},()=>1,()=>{},()=>1);
+await handlers["#btn-termuxclick"]();
+assert(calls.filter(c=>c.includes("arch-install") && c.includes(" termux")).length===1, "Termux deve executar uma vez");
+assert(el("#toast").className.includes("bad"), "Termux deve exibir rc de erro, não status anterior");
 console.log("PASS: webui v1.4.0 (1 script inline, ids do instalador, JS valido) + service.sh guarda");

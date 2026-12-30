@@ -169,16 +169,13 @@
       if (!bridge || typeof bridge.exec !== 'function') { resolve({ errno: -1, stdout: '', stderr: 'ksu.exec indisponível' }); return; }
       var done = false;
       var timer = setTimeout(function () { finish({ errno: -2, stdout: '', stderr: 'tempo esgotado' }); }, timeoutMs || 15000);
-      function finish(v) { if (done) return; done = true; clearTimeout(timer); resolve(norm(v)); }
+      function finish(v) { if (done) return; done = true; clearTimeout(timer); delete window[cbName]; resolve(norm(v)); }
       var cbName = '__ksucb' + (++seq);
       try {
-        var r = bridge.exec(cmd);
-        if (r && typeof r.then === 'function') { r.then(finish, function (e) { finish({ errno: -1, stdout: '', stderr: String(e) }); }); return; }
-        if (r !== undefined && r !== null) { finish(r); return; }
-      } catch (e) {}
-      try {
-        window[cbName] = function (code, stdout, stderr) { try { delete window[cbName]; } catch (_) { window[cbName] = undefined; } finish({ errno: code, stdout: stdout, stderr: stderr }); };
-        bridge.exec(cmd, '{}', cbName);
+        window[cbName] = function (code, stdout, stderr) { finish({ errno: code, stdout: stdout, stderr: stderr }); };
+        var r = bridge.exec(cmd, '{}', cbName);
+        if (r && typeof r.then === 'function') r.then(finish, function (e) { finish({ errno: -1, stdout: '', stderr: String(e) }); });
+        else if (r !== undefined && r !== null) finish(r);
       } catch (e) { finish({ errno: -1, stdout: '', stderr: String(e) }); }
     });
   }
@@ -194,7 +191,7 @@
 
   /* ---------- status do chroot (rápido, host) ---------- */
   function apply(s) {
-    var healthy = !!s.chroot && s.mounts_ok === s.mounts_total;
+    var healthy = !!s.chroot && s.mounts_total > 0 && s.mounts_ok === s.mounts_total;
     $('#sub').textContent = (s.distro || 'Arch Linux') + ' · ' + (s.arch || '') + ' · ' + (s.kernel || '');
     $('#hero-dot').className = 'dot ' + (healthy ? 'on' : (s.chroot ? 'warn' : 'bad'));
     $('#hero-title').textContent = healthy ? 'Sistema saudável' : (s.chroot ? 'Atenção' : 'Offline');
@@ -260,14 +257,14 @@
   });
 
   /* ---------- ações ---------- */
-  async function runCmd(cmd, label) {
+  async function runCmd(cmd, label, timeout) {
     var t0 = Date.now();
-    var res = await exec(cmd, 30000);
+    var res = await exec(cmd, timeout || 30000);
     var body = [res.stdout, res.stderr].filter(function (x) { return x && x.trim(); }).join('\n').trim() || '(sem saída)';
     out.innerHTML = '<span style="color:#5f7389">[' + new Date().toLocaleTimeString('pt-BR',{hour12:false}) + ']</span> <span style="color:#7fd3ff">$ ' + esc(label) + '</span> <span style="color:' + (res.errno===0?'#7ee2a8':'#ff9b9b') + '">rc=' + res.errno + ' · ' + (Date.now()-t0) + 'ms</span>\n' + esc(body);
     toast(res.errno === 0 ? 'ok' : 'erro ' + res.errno, res.errno === 0 ? 'ok' : 'bad');
   }
-  $('#btn-repair').addEventListener('click', function () { runCmd('sh ' + BIN + ' repair', 'archctl repair'); });
+  $('#btn-repair').addEventListener('click', repairArch);
   $('#btn-logs').addEventListener('click', function () { runCmd('sh ' + BIN + ' logs 40', 'archctl logs'); });
   $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); openbotStatus(); });
   $('#btn-run').addEventListener('click', async function () {
@@ -295,6 +292,7 @@
   }
   function renderInstall(s, st) {
     var installed = !!(s && s.installed);
+    if (installed && st && st.stage === 'idle') { st = null; s.msg = ''; }
     var state = (s && s.state) || 'idle';
     var running = state === 'running';
     $('#inst-dot').className = 'dot ' + (installed ? 'on' : (state === 'error' ? 'bad' : (running ? 'warn' : '')));
@@ -319,9 +317,9 @@
       var sres = await exec('sh ' + AINST + ' status --json', 8000);
       var s = null; try { s = JSON.parse((sres.stdout || '').trim()); } catch (e) {}
       renderInstall(s, st);
-      if (st && (st.stage === 'done' || st.stage === 'error')) {
+      if (st && (st.stage === 'done' || st.stage === 'error' || st.stage === 'idle')) {
         clearInterval(instPoll); instPoll = null;
-        toast(st.stage === 'done' ? 'instalação concluída' : ('erro: ' + (st.msg || '')), st.stage === 'done' ? 'ok' : 'bad');
+        if (st.stage !== 'idle') toast(st.stage === 'done' ? 'instalação concluída' : ('erro: ' + (st.msg || '')), st.stage === 'done' ? 'ok' : 'bad');
         refresh(); recursos(); openbotStatus();
       }
     }, 2000);
@@ -334,24 +332,35 @@
     if (s && s.state === 'running') startInstallPoll();
     return s;
   }
-  function startInstallJob(what) {
-    if (what === 'install') {
-      exec('nohup sh ' + AINST + ' install >/dev/null 2>&1 &', 5000);
-    } else if (what === 'termux') {
-      exec('nohup sh ' + AINST + ' termux >/dev/null 2>&1 &', 5000);
-    }
-    $('#btn-install').disabled = true; $('#btn-termux').disabled = true;
-    toast(what === 'install' ? 'instalação iniciada…' : 'Termux: iniciando…');
-    setTimeout(function () { startInstallPoll(); }, 500);
-    setTimeout(refreshInstall, 1500);
+  async function repairArch() {
+    $('#btn-repair').disabled = true;
+    try {
+      await runCmd('sh ' + BIN + ' repair', 'archctl repair');
+      await refresh();
+    } finally { $('#btn-repair').disabled = false; }
   }
   $('#btn-install').addEventListener('click', async function () {
     var s = await refreshInstall();
-    if (s && s.installed) { runCmd('sh ' + BIN + ' repair', 'archctl repair'); return; }
-    startInstallJob('install');
+    if (!s) { toast('Não foi possível verificar o Arch', 'bad'); return; }
+    if (s.state === 'running') return;
+    if (s.installed) return repairArch();
+    $('#btn-install').disabled = true; $('#btn-termux').disabled = true;
+    var result = await exec('nohup sh ' + AINST + ' install </dev/null >/dev/null 2>&1 &', 5000);
+    if (result.errno !== 0) {
+      toast('Erro ao iniciar: ' + result.stderr, 'bad');
+      $('#btn-install').disabled = false; $('#btn-termux').disabled = false;
+      return;
+    }
+    toast('Instalação iniciada…');
+    setTimeout(refreshInstall, 1000);
+    startInstallPoll();
   });
-  $('#btn-termux').addEventListener('click', function () { startInstallJob('termux'); });
-
+  $('#btn-termux').addEventListener('click', async function () {
+    $('#btn-termux').disabled = true; $('#btn-install').disabled = true;
+    try {
+      await runCmd('sh ' + AINST + ' termux', 'arch-install termux', 300000);
+    } finally { await refreshInstall(); }
+  });
   /* ---------- boot ---------- */
   refresh(); recursos(); openbotStatus(); refreshInstall();
 })();
