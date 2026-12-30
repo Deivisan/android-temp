@@ -248,6 +248,24 @@ do_user() {
   else
     fail "nao consegui criar ~/Projetos"; rc=1
   fi
+  # sudo sem senha: root e wheel (rootfs sanitizado vinha sem a linha do root)
+  SU=$R/etc/sudoers
+  mkdir -p "$R/etc/sudoers.d" 2>/dev/null
+  if [ -f "$SU" ]; then
+    awk '!/^[[:space:]]*(root|%wheel)[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+ALL[[:space:]]*$/' "$SU" > "$SU.adapt.tmp" 2>/dev/null && mv -f "$SU.adapt.tmp" "$SU" 2>/dev/null
+  else
+    : > "$SU"
+  fi
+  grep -qE '^[[:space:]]*root[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+NOPASSWD:[[:space:]]*ALL' "$SU" 2>/dev/null || printf 'root ALL=(ALL:ALL) NOPASSWD: ALL\n' >> "$SU"
+  grep -qE '^[[:space:]]*%wheel[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+NOPASSWD:[[:space:]]*ALL' "$SU" 2>/dev/null || printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' >> "$SU"
+  grep -q '^[[:space:]]*@includedir /etc/sudoers.d' "$SU" 2>/dev/null || printf '@includedir /etc/sudoers.d\n' >> "$SU"
+  chmod 440 "$SU" 2>/dev/null
+  chown 0:0 "$SU" 2>/dev/null
+  if grep -qE '^[[:space:]]*root[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+NOPASSWD:[[:space:]]*ALL' "$SU" 2>/dev/null && grep -qE '^[[:space:]]*%wheel[[:space:]]+ALL=\(ALL(:ALL)?\)[[:space:]]+NOPASSWD:[[:space:]]*ALL' "$SU" 2>/dev/null; then
+    ok "sudo sem senha (root e wheel NOPASSWD)"
+  else
+    fail "sudoers sem NOPASSWD"; rc=1
+  fi
   # git config segura (sem chaves)
   G=$R/root/.gitconfig
   if [ -f "$G" ] && grep -q 'defaultBranch' "$G" 2>/dev/null; then

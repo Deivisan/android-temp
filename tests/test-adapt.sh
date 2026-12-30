@@ -9,6 +9,7 @@ mkdir -p "$R/etc/profile.d" "$R/etc/zsh" "$R/usr/share/zoneinfo/America" "$R/etc
 echo 'NAME="Arch Linux ARM"' > "$R/etc/os-release"
 printf 'root:\$6\$hash:19000:0:99999:7:::\n' > "$R/etc/shadow"
 printf 'root:x:0:0::/root:/bin/bash\n' > "$R/etc/passwd"
+printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$R/etc/sudoers"
 cat > "$R/etc/pacman.conf" <<'X'
 [options]
 CheckSpace
@@ -49,6 +50,10 @@ awk -F: '$1=="root" && $2=="" {f=1} END{exit(f?0:1)}' "$R/etc/shadow"
 [ -d "$R/root/Projetos" ]
 grep -q 'defaultBranch = main' "$R/root/.gitconfig"
 awk -F: '$1=="root" && $7=="/usr/bin/zsh" {f=1} END{exit(f?0:1)}' "$R/etc/passwd"
+grep -qE '^root ALL=\(ALL:ALL\) NOPASSWD: ALL$' "$R/etc/sudoers"
+grep -qE '^%wheel ALL=\(ALL:ALL\) NOPASSWD: ALL$' "$R/etc/sudoers"
+[ "$(grep -cE '^%wheel ALL=\(ALL:ALL\) ALL$' "$R/etc/sudoers")" = 0 ]
+grep -q '^@includedir /etc/sudoers.d' "$R/etc/sudoers"
 
 # profile: zsh Rodin + prompt + opencode.jsonc
 mkdir -p "$R/root/.config/devsan/legacy"
