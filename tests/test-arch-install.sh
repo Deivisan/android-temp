@@ -147,6 +147,24 @@ export AI_KSUD="$T/host/data/adb/ksud" AI_TERMUX_DIR="$T/termux"
 ENGINE="$REPO/module/ArchLinux/bin/arch-install"
 status_field() { sed -n "s/^$1=//p" "$AI_TMP/arch-install.status" 2>/dev/null | tail -1; }
 
+cp "$AI_CONFIG" "$T/full.env"
+printf 'OFFLINE=1\nTERMUX_APK_URL=https://example.invalid/base.apk\nTERMUX_APK_SHA256=%s\n' "$SHA" >> "$T/full.env"
+mkdir "$MOD/payload"
+full() { AI_CONFIG="$T/full.env" AI_ROOT="$T/offline" sh "$ENGINE" install; }
+if full >/dev/null 2>&1; then echo 'FAIL: Full sem payload usou rede'; exit 1; fi
+echo bad > "$MOD/payload/rootfs.tar.gz"
+if full >/dev/null 2>&1; then echo 'FAIL: Full aceitou corrupcao'; exit 1; fi
+cp "$FAKE_TAR" "$MOD/payload/rootfs.tar.gz"
+cp "$FAKE_TAR" "$MOD/payload/termux.apk"
+full >/dev/null
+AI_CONFIG="$T/full.env" AI_TERMUX_DIR="$T/full-app" FAKE_PM_MAKES_TERMUX="$T/full-app" sh "$ENGINE" termux >/dev/null
+test -f "$T/full-app/files/home/.termux/shell"
+rm "$T/offline/usr/bin/hostname"
+ARCH_ROOT="$T/offline" ADAPT_CONFIG="$T/full.env" sh "$MOD/bin/adapt" packages
+test -x "$T/offline/usr/local/bin/hostname"
+test ! -s "$T/log/curl.log"
+test -f "$MOD/payload/rootfs.tar.gz"
+test -f "$MOD/payload/termux.apk"
 # (a) status antes: nao instalado
 out=$(sh "$ENGINE" status --json)
 echo "$out" | grep -q '"installed":false'

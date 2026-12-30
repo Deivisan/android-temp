@@ -145,6 +145,10 @@ make_chroot_private() {
 }
 
 # O wget do BusyBox KSU pode não validar TLS. Nunca confiar em hash vindo da rede.
+verify_payload() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "${#2}" = 64 ] &&
+    [ "$(sha256sum "$1" | awk '{print $1}')" = "$2" ]
+}
 download_verified() {
   case "$1" in https://*) ;; *) warn "URL exige HTTPS"; return 1 ;; esac
   [ "${#3}" = 64 ] || { warn "SHA256 obrigatorio"; return 1; }
@@ -192,6 +196,13 @@ cmd_install() {
   fi
 
   load_config
+  if [ "${OFFLINE:-0}" = 1 ]; then
+    case "$_src" in auto|release) ;; *) die "Full: use o payload integrado" ;; esac
+    _local="$MODDIR/payload/rootfs.tar.gz"
+    write_status verify 20 "verificando rootfs offline"
+    verify_payload "$_local" "${ROOTFS_SHA256:-}" || die "Full: rootfs ausente ou SHA256 invalido"
+    _src=local
+  fi
   _url=""; _sha=""
   case "$_src" in
     auto|release)
@@ -301,7 +312,12 @@ cmd_termux() {
   done
   if [ ! -d "$TERMUX" ]; then
     load_config
-    if [ -z "$_apk" ] && [ -n "${TERMUX_APK_URL:-}" ]; then
+    if [ "${OFFLINE:-0}" = 1 ]; then
+      _apk="$MODDIR/payload/termux.apk"
+      verify_payload "$_apk" "${TERMUX_APK_SHA256:-}" || { warn "Full: APK ausente ou SHA256 invalido"; return 1; }
+      pm install -r -S "$(stat -c %s "$_apk")" < "$_apk" || return 1
+      _apk=""
+    elif [ -z "$_apk" ] && [ -n "${TERMUX_APK_URL:-}" ]; then
       mkdir -p "$TMPD" 2>/dev/null
       _apk="$TMPD/termux.$$.apk"
       if ! download_verified "$TERMUX_APK_URL" "$_apk" "${TERMUX_APK_SHA256:-}"; then
