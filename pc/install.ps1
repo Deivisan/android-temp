@@ -87,9 +87,12 @@ if (-not $NoModule) {
 $LocalDevice = ""
 if ($Local) {
   if (-not (Test-Path $Local)) { Die "tarball local nao existe: $Local" }
-  $r = Run-Adb push $Local "/data/local/tmp/rootfs-local.tar"
+  $ext = "tar"
+  if ($Local -match '\.(gz|tgz)$') { $ext = "tar.gz" }
+  elseif ($Local -match '\.(zst|zstd)$') { $ext = "tar.zst" }
+  $LocalDevice = "/data/local/tmp/rootfs-local.$ext"
+  $r = Run-Adb push $Local $LocalDevice
   if ($r.Code -ne 0) { Die "push do tarball falhou: $($r.Text)" }
-  $LocalDevice = "/data/local/tmp/rootfs-local.tar"
 }
 
 # --- chave SSH (ed25519, sem passphrase) ---

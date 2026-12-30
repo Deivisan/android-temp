@@ -36,6 +36,7 @@ case "$cmd" in
   shell)
     arg="$*"
     case "$arg" in
+      *"command -v curl"*) exit "${NO_CURL:-0}" ;;
       *"su -c id"*) echo "uid=0(root) gid=0(root)"; exit 0 ;;
       *"pm list packages"*)
         echo "package:com.android.chrome"
@@ -71,6 +72,22 @@ grep -q 'install -r .*termux-api-0.54.1.apk' "$LOG"
 grep -q 'install -r .*termux-styling-0.32.1.apk' "$LOG"
 grep -q 'arch-install termux' "$LOG"
 echo "$out" | grep -q 'ssh -p 2222 -i .*root@192.168.25.4'
+
+# ColorOS sem curl: PC verifica o hash antes de enviar a release.
+cat > "$T/bin/curl" <<'X'
+#!/bin/bash
+while [ "$1" != -o ]; do shift || exit 1; done
+echo "${PAYLOAD:-tarball}" > "$2"
+X
+chmod +x "$T/bin/curl"
+cfg="$T/pkg/module/ArchLinux/config.env"
+sed -i "s/^ROOTFS_SHA256=.*/ROOTFS_SHA256=$(sha256sum "$T/rootfs.tar.gz" | cut -d' ' -f1)/" "$cfg"
+: > "$LOG"
+NO_CURL=1 bash "$T/pkg/install.sh" --no-termux >/dev/null
+grep -q -- '--source local /data/local/tmp/rootfs-local.tar.gz' "$LOG" || { echo 'FAIL: sem fallback PC'; exit 1; }
+: > "$LOG"
+if NO_CURL=1 PAYLOAD=corrupto bash "$T/pkg/install.sh" --no-termux >/dev/null 2>&1; then exit 1; fi
+if grep -q 'push ' "$LOG"; then exit 1; fi
 
 # (b) aparelho unauthorized -> exit 1, nada empurrado
 : > "$LOG"

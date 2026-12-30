@@ -66,6 +66,21 @@ ROOTID=$("${ADB[@]}" shell 'su -c id' 2>&1 || true)
 printf '%s' "$ROOTID" | grep -q 'uid=0' || dief "sem root via su no aparelho (KernelSU Next/BakaSU ativo? autorize o popup do su no gerenciador)"
 echo "install: aparelho $SERIAL com root ok"
 
+# Não executar como root binários graváveis por um app Android.
+if [ -z "$LOCAL" ] && [ "$OFFICIAL" = 0 ] && ! "${ADB[@]}" shell 'su -c "command -v curl"' >/dev/null 2>&1; then
+  url=$(cfg_get ROOTFS_URL)
+  want=$(cfg_get ROOTFS_SHA256)
+  [[ "$url" == https://*.tar.gz && "$want" =~ ^[0-9a-f]{64}$ ]] || dief "release sem URL HTTPS .tar.gz ou SHA256; use --local"
+  command -v curl >/dev/null && command -v sha256sum >/dev/null || dief "instale curl e sha256sum no PC ou use --local"
+  stage=$(mktemp -d "${TMPDIR:-/tmp}/rodin-download.XXXXXXXX")
+  LOCAL="$stage/rootfs.tar.gz"
+  trap 'rm -f -- "$stage/rootfs.tar.gz"; rmdir "$stage"' EXIT
+  echo "install: Android sem curl; baixando e verificando a release no PC"
+  curl -fsSL --retry 3 -o "$LOCAL" "$url" || dief "download no PC falhou"
+  got=$(sha256sum "$LOCAL" | cut -d' ' -f1)
+  [ "$got" = "$want" ] || dief "SHA256 da release nao confere"
+fi
+
 install_apk() {
   local pkg=$1 file=$2 out
   [ -f "$file" ] || { echo "install: APK ausente: $file (pulando $pkg)" >&2; return 0; }

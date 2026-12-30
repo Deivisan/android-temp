@@ -7,6 +7,9 @@ for f in pc/install.ps1 pc/uninstall.ps1 pc/install.bat pc/uninstall.bat; do
   [ -f "$f" ] || { echo "FAIL: falta $f" >&2; exit 1; }
 done
 
+grep -Fq 'Run-Adb push $Local $LocalDevice' pc/install.ps1 || { echo 'FAIL: destino fixo'; exit 1; }
+grep -Fq 'tar.gz' pc/install.ps1
+grep -Fq 'tar.zst' pc/install.ps1
 ins=$(cat pc/install.ps1)
 uni=$(cat pc/uninstall.ps1)
 
