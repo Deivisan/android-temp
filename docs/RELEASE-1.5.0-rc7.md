@@ -22,7 +22,7 @@ Candidata na branch `feat/rodin-full`; `v1.4.1` continua estável. O módulo Arc
 
 | Arquivo | Tamanho | SHA256 |
 |---|---:|---|
-| `out/ArchLinux-app-v1.0.0.apk` | 9284881 | `b2a732111aa98add9d4c28630435ceec8c5610edb517e5b05be235f6c5388cb5` |
+| `out/ArchLinux-app-v1.0.0.apk` | 9284897 | `b2a732111aa98add9d4c28630435ceec8c5610edb517e5b05be235f6c5388cb5` |
 | `out/ArchLinux-Lite-v1.5.0-rc7.zip` | 131812 | `543a97fcea55481fe08fc2b2200303f839887c80c33ecc1e15f4b511927ef694` |
 | `out/ArchLinux-Full-v1.5.0-rc7.zip` | 1000165631 | `e1b408bd77b90289995fc04621c95a37f9cf2b1294b9c94f36c6cbc8c124c6f0` |
 
