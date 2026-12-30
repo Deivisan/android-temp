@@ -302,6 +302,11 @@ cmd_install() {
   write_status sshd 97 "subindo sshd"
   sh "$MODDIR/bin/arch-sshd" start || die "arch-sshd nao subiu"
 
+  if [ "${AUTO_TERMINAL:-1}" = 1 ] && [ -n "${TERMINAL_PACKAGE:-}" ]; then
+    write_status terminal 98 "instalando app ArchLinux"
+    cmd_terminal || warn "Arch instalado, mas o app ArchLinux nao foi instalado; rode arch-install terminal para tentar de novo"
+  fi
+
   write_status done 100 "ok" 0
   say "instalacao concluida (stage=done rc=0)"
   return 0
@@ -377,6 +382,59 @@ EOF
   return 0
 }
 
+app_installed_version() {
+  _pkg=$1
+  pm path "$_pkg" >/dev/null 2>&1 || return 1
+  _v=$(dumpsys package "$_pkg" 2>/dev/null | sed -n 's/^ *versionCode=\([0-9][0-9]*\).*/\1/p' | head -1)
+  [ -n "$_v" ] && printf '%s\n' "$_v"
+}
+
+cmd_terminal() {
+  _apk=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --apk) _apk=$2; shift 2 ;;
+      *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
+    esac
+  done
+  load_config
+  _pkg=${TERMINAL_PACKAGE:-dev.deivisan.archlinux}
+  _want=${TERMINAL_VERSIONCODE:-0}
+  _have=$(app_installed_version "$_pkg" || true)
+  if [ -n "$_have" ] && [ "$_have" -ge "$_want" ] 2>/dev/null; then
+    say "app ArchLinux ja instalado ($_pkg versionCode $_have)"
+    return 0
+  fi
+  if [ "${OFFLINE:-0}" = 1 ]; then
+    _apk="$MODDIR/payload/archlinux.apk"
+    verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}" || { warn "Full: APK ArchLinux ausente ou SHA256 invalido"; return 1; }
+  elif [ -n "$_apk" ]; then
+    verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}" || { warn "APK local do app invalido"; return 1; }
+  elif [ -n "${TERMINAL_APK_URL:-}" ]; then
+    mkdir -p "$TMPD" 2>/dev/null
+    _apk="$TMPD/archlinux.$$.apk"
+    if ! download_verified "$TERMINAL_APK_URL" "$_apk" "${TERMINAL_APK_SHA256:-}"; then
+      rm -f "$_apk"
+      warn "download ou SHA256 do app ArchLinux falhou"
+      return 1
+    fi
+  else
+    warn "app ArchLinux: sem URL e sem payload"
+    return 1
+  fi
+  [ -f "$_apk" ] || { warn "app ArchLinux: arquivo ausente"; return 1; }
+  verify_payload "$_apk" "${TERMINAL_APK_SHA256:-}" || { warn "APK do app mudou antes de instalar"; return 1; }
+  _out=$(pm install -r -S "$(stat -c %s "$_apk")" < "$_apk" 2>&1) || {
+    warn "pm install do app ArchLinux falhou: $_out"
+    return 1
+  }
+  case "$_out" in *Success*) ;; *) warn "pm install sem Success: $_out"; return 1 ;; esac
+  _have2=$(app_installed_version "$_pkg" || true)
+  [ -n "$_have2" ] || { warn "app nao encontrado depois do pm install ($_pkg)"; return 1; }
+  say "app ArchLinux instalado/atualizado ($_pkg versionCode $_have2)"
+  return 0
+}
+
 cmd_uninstall() {
   _purge=0; _yes=0
   while [ $# -gt 0 ]; do
@@ -409,6 +467,7 @@ case "$_cmd" in
   status)    cmd_status "$@" ;;
   install)   cmd_install "$@" ;;
   termux)    cmd_termux "$@" ;;
+  terminal)  cmd_terminal "$@" ;;
   key)
     if [ "${1:-}" = add ] && [ -n "${2:-}" ]; then
       key_add_file "$2" && say "chave adicionada em /root/.ssh/authorized_keys" || { printf 'arch-install: falha ao adicionar chave\n' >&2; exit 1; }
@@ -423,6 +482,7 @@ arch-install — instalador do chroot Arch Linux ARM (rodin)
   arch-install status [--json]
   arch-install install [--source auto|release|official|local PATH] [--force] [--module-from DIR] [--pubkey FILE]
   arch-install termux [--apk FILE]
+  arch-install terminal [--apk FILE]
   arch-install key add FILE
   arch-install uninstall
 EOF

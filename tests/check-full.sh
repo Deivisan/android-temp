@@ -6,14 +6,14 @@ source module/ArchLinux/config.env
 unzip -tq "$zip"
 prop=$(unzip -p "$zip" module.prop)
 grep -qx 'id=ArchLinux' <<<"$prop"
-grep -qx 'version=1.5.0-full.rc5' <<<"$prop"
+grep -qx 'version=1.5.0-full.rc6' <<<"$prop"
 if grep -q '^updateJson=' <<<"$prop"; then exit 1; fi
 unzip -p "$zip" config.env | grep -x 'OFFLINE=1'
 lite=${2:?ZIP Lite}
 for archive in "$zip" "$lite"; do
   expected() {
     (cd module/ArchLinux && find . -type f -printf '%P\n')
-    if [ "$archive" = "$zip" ]; then printf '%s\n' payload/rootfs.tar.gz payload/termux.apk; fi
+    if [ "$archive" = "$zip" ]; then printf '%s\n' payload/rootfs.tar.gz payload/termux.apk payload/archlinux.apk; fi
   }
   diff -u <(expected | sort) <(unzip -Z1 "$archive" | grep -v '/$' | sort)
   if unzip -Z1 "$archive" | grep -i '^META-INF/'; then exit 1; fi
@@ -28,7 +28,7 @@ for pair in "rootfs.tar.gz:$ROOTFS_SHA256" "termux.apk:$TERMUX_APK_SHA256"; do
   unzip -p "$zip" "payload/${pair%:*}" | sha256sum | grep -F "${pair#*:}"
 done
 test "$(stat -c %s "$zip")" -lt 2147483648
-unzip -p "$lite" module.prop | grep -Fx 'version=1.5.0-lite.rc5'
+unzip -p "$lite" module.prop | grep -Fx 'version=1.5.0-lite.rc6'
 unzip -p "$lite" module.prop | grep '^updateJson=https://'
 if unzip -Z1 "$lite" | grep '^payload/'; then exit 1; fi
 

@@ -21,15 +21,16 @@ credencial vem embutida.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## RC5 — Rodin Linux universal, sem Termux
+## RC6 — app ArchLinux + autoinstalação
 
-Na branch `feat/rodin-full`, gere os ZIPs com `bash scripts/build-full.sh` (requer os payloads da Full em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
+Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIPs com `bash scripts/build-full.sh` (requerem os payloads em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
 
-1. No Android, instale o ZIP Lite (online) ou Full (offline) pelo KernelSU e reinicie.
-2. Abra a WebUI → **Instalar Arch**. O painel mostra as etapas animadas, o progresso e o log ao vivo; se falhar, mostra o diagnóstico copiável.
-3. Toque em **Usar console**, digite `id -u` e toque em **Rodar**. A resposta esperada é `0`. São comandos individuais como root, não um terminal interativo. Para sessões persistentes, configure uma chave SSH e conecte pela porta 2222.
+1. No Android, instale o ZIP **Lite** (online) ou **Full** (offline) pelo KernelSU e reinicie.
+2. Abra a WebUI → **Instalar Arch**. O painel mostra etapas animadas, progresso e log ao vivo; se falhar, mostra diagnóstico copiável. Ao final, o app **ArchLinux** é instalado automaticamente (a Full usa `payload/archlinux.apk`; a Lite baixa com SHA256).
+3. Abra o app **ArchLinux**. A primeira sessão precisa de root: se aparecer "Sessão encerrada", use **Abrir KernelSU → Superusuário → ativar ArchLinux → Reconectar**. Depois, abrir o app cai direto em `Rodin >`.
+4. Abas, divisão vertical/horizontal, temas, tamanho de fonte e importação de .ttf/.otf ficam em `+`, `◫` e `⚙`. O console WebUI e o SSH 2222 continuam disponíveis.
 
-**Marca universal:** hostname `Rodin`, prompt zsh `Rodin >`, agente OpenCode `Rodin` (`RODIN.md`) e sem dependências de módulos externos. Ao atualizar um Arch antigo, o reparo migra o perfil automaticamente. O fluxo padrão não instala APKs. A Full ainda inclui o APK base para uso opcional. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
+**Marca universal:** hostname `Rodin`, prompt zsh `Rodin >`, agente OpenCode `Rodin` (`RODIN.md`) e sem dependências de módulos externos. Ao atualizar um Arch antigo, o reparo migra o perfil automaticamente. O fluxo padrão instala apenas o app ArchLinux; o APK base antigo do Termux continua opcional na Full. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
 
 ## Versão estável 1.4.1 — instalar pelo módulo (WebUI do KernelSU — **sem PC**)
 

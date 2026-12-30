@@ -11,16 +11,16 @@ done
 ui_print "[2/3] Preparando os comandos do chroot e do SSH"
 chmod 755 "$MODPATH/bin/"* "$MODPATH"/*.sh || abort "[E02] Não foi possível ativar os scripts do módulo."
 if [ "$edition" = Full ]; then
-  for part in payload/rootfs.tar.gz payload/termux.apk; do
+  for part in payload/rootfs.tar.gz payload/termux.apk payload/archlinux.apk; do
     [ -s "$MODPATH/$part" ] || abort "[E03] Full incompleta: $part"
   done
-  ui_print "[3/3] Arch incluído. APK opcional, sem instalação automática. A WebUI verificará os arquivos."
+  ui_print "[3/3] Arch e app ArchLinux incluídos. O app é instalado ao fim da instalação do Arch."
 else
   ui_print "[3/3] Lite pronta. Use Wi-Fi para baixar o Arch (~955 MB)."
 fi
 ui_print "Pronto! Reinicie e abra a WebUI."
 ui_print "Novo? Instalar Arch > Usar console. Já usa Arch? Reparar."
-ui_print "Prompt Rodin > · agente OpenCode Rodin · SSH na porta 2222."
+ui_print "Prompt Rodin > · agente OpenCode Rodin · app ArchLinux · SSH 2222."
 ui_print "Zsh, Git, OpenSSH e OpenCode entram na etapa do Arch."
 ui_print "Se algo falhar, abra Logs e copie o diagnóstico completo."
 ui_print "Módulo por Deivison Santana"
