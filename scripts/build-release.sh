@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# build-release.sh — monta os zips/APKs do release v1.4.0 em out/ (rodar no PC, raiz do repo)
+# build-release.sh — monta os zips/APKs do release v1.4.1 em out/ (rodar no PC, raiz do repo)
 # Requer: out/rootfs-archlinuxarm-rodin-*.tar.gz (+ .sha256) ja gerado no aparelho (Task 9)
 # APKs fonte: APPSRC (default ~/.cache/tmp/opencode/rodin-install)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=out
-VERSION=${RELEASE_VERSION:-v1.4.0}
+VERSION=${RELEASE_VERSION:-v1.4.1}
 APPSRC=${APPSRC:-$HOME/.cache/tmp/opencode/rodin-install}
 mkdir -p "$OUT"
 
@@ -48,9 +48,9 @@ Arch Linux ARM (chroot) no POCO X7 Pro (rodin) - instalador de PC
 =============================================================
 Linux : ./install.sh            (ou ./install.sh --official / --local ARQ.tar)
 Windows: install.bat            (ou install.bat -Official / -Local ARQ.tar)
-Desinstalar: ./uninstall.sh [--purge --yes]  |  uninstall.bat [-Purge -Yes]
+Desinstalar: ./uninstall.sh | uninstall.bat (preserva /data/arch)
 Verificar:   ./verify.sh       (criterios de aceite; exit 0 = tudo verde)
-Modulo KSU:  ./install.sh --module-zip ArchLinux-module-v1.4.0.zip (sideload via ksud)
+Modulo KSU:  ./install.sh --module-zip ArchLinux-module-v1.4.1.zip (sideload via ksud)
 Agente de IA: leia AGENTS.md (playbook completo, erros e correcoes)
 Requisitos: adb (Android platform-tools) no PATH, aparelho com KernelSU Next e
 depuracao USB autorizada. O instalador cria ~/.ssh/rodin_arch e imprime o

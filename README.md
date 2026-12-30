@@ -22,18 +22,17 @@ credencial vem embutida.
 
 ## Instalar pelo módulo (WebUI do KernelSU — **sem PC**)
 
-1. Baixe `ArchLinux-module-v1.4.0.zip` da [release v1.4.0](../../releases/tag/v1.4.0).
+1. Baixe `ArchLinux-module-v1.4.1.zip` da [release v1.4.1](../../releases/tag/v1.4.1).
 2. KernelSU Next → **Módulos** → **Instalar de um arquivo** → escolha o zip.
-3. Abra a **WebUI** do módulo → **Instalar Arch** (baixa o rootfs pronto do release,
+3. Reinicie manualmente quando solicitado pelo gerenciador. Abra a **WebUI** do módulo → **Instalar Arch** (baixa o rootfs pronto do release,
    confere sha256, extrai, adapta e sobe o sshd). A barra mostra o estágio.
-4. Toque em **Instalar/Atualizar Termux** (se o Termux já existir de outro canal, avisa e
-   não desinstala).
+4. Toque em **Instalar/Atualizar Termux**. Se o bootstrap estiver ausente, abra o app e repita a configuração. Não desinstale builds existentes.
 5. Abra o Termux → autorize o pedido de root do KernelSU (uma vez) → ele entra **direto**
    no Arch, com tudo montado e sem banner.
 
 ## Instalar pelo PC (Linux ou Windows)
 
-1. Baixe `pc-installer-v1.4.0.zip`, extraia.
+1. Baixe `pc-installer-v1.4.1.zip`, extraia.
 2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
 3. Flags: `--official` (bloqueado até configurar URL HTTPS e hash confiável), `--local ARQ.tar`
    (offline), `--module-zip ZIP` (sideload do módulo via `ksud module install`),
@@ -51,10 +50,10 @@ credencial vem embutida.
 sh /data/adb/modules/ArchLinux/bin/arch-install status --json
 sh /data/adb/modules/ArchLinux/bin/arch-install install            # rootfs do release
 sh /data/adb/modules/ArchLinux/bin/arch-install install --source official
-sh /data/adb/modules/ArchLinux/bin/arch-install install --force    # reextrai por cima (não apaga dados)
+sh /data/adb/modules/ArchLinux/bin/arch-install install --force    # reextrai por cima (pode sobrescrever arquivos; faça backup)
 sh /data/adb/modules/ArchLinux/bin/arch-install termux             # wrapper do Termux + .hushlogin
 sh /data/adb/modules/ArchLinux/bin/arch-install key add arquivo.pub
-sh /data/adb/modules/ArchLinux/bin/arch-install uninstall [--purge --yes]
+sh /data/adb/modules/ArchLinux/bin/arch-install uninstall
 ```
 
 `archctl doctor|repair|status|logs|test`, `arch-enter`, `arch-sshd start|stop|status`.
@@ -82,8 +81,8 @@ o `update.json` (commit no `main`).
 
 - Atualizar sistema no chroot: `atualizar` (pacman -Syu + checagens) ou `pacman -Syu`.
 - Atualizar OpenCode Rodin: release do fork (`Deivisan/opencode-rust-lts`), manual.
-- PC: `./uninstall.sh [--purge --yes]` (ou `uninstall.bat`). Sem `--purge`, preserva
-  `/data/arch`.
+- PC: `./uninstall.sh` (ou `uninstall.bat`) preserva `/data/arch`. Purge bloqueado.
+- `bash pc/verify.sh --health` testa a instalação atual sem alterar nem exigir o histórico do instalador.
 
 ## Problemas comuns (medidos no rodin, 29/12/2026)
 
@@ -121,7 +120,7 @@ o `update.json` (commit no `main`).
 - Nada toca `/system`, `/vendor`, `/boot`, slot, recovery, bootloader ou `fastboot`.
 - Rootfs do release: 955 MB (`.tar.gz`, sha256 no `config.env`); fallback oficial:
   desativado por padrão. Para usar `--source official`, configure `OFFICIAL_ROOTFS_URL` (HTTPS) e `OFFICIAL_ROOTFS_SHA256` do mesmo arquivo, obtido de fonte autenticada, no config.env do módulo. Não use o hash calculado de um download não verificado.
-- ColorOS sem curl no Android: `pc/install.sh` (inclusive Git Bash) baixa a release no PC com curl, confere SHA256 antes do envio e usa o modo local. Sem curl no PC, use `--local` com um pacote já verificado. O fallback não se aplica à WebUI nem ao PowerShell.
+- ColorOS sem curl no Android: `pc/install.sh` (inclusive Git Bash) baixa a release no PC com curl, confere SHA256 antes do envio e usa o modo local. Sem curl no PC, use `--local` com um pacote já verificado. Na WebUI o motor usa o wget do BusyBox KSU como alternativa, sempre com SHA256 fixado no módulo.
 - `opencode` no chroot usa o modelo free do OpenCode Zen; cota grátis pode esgotar
   ("Free usage limit reached") — configure um provedor quando quiser.
 
@@ -135,9 +134,9 @@ medidos e correções, regras de segurança) está em **[`AGENTS.md`](AGENTS.md)
 
 ```sh
 bash pc/preflight.sh          # diagnostico SOMENTE LEITURA (sempre primeiro)
-curl -fsSL -o out/ArchLinux-module-v1.4.0.zip \
-  https://github.com/Deivisan/android-temp/releases/download/v1.4.0/ArchLinux-module-v1.4.0.zip
-bash pc/install.sh --module-zip out/ArchLinux-module-v1.4.0.zip
+curl -fsSL -o out/ArchLinux-module-v1.4.1.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v1.4.1/ArchLinux-module-v1.4.1.zip
+bash pc/install.sh --module-zip out/ArchLinux-module-v1.4.1.zip
 bash pc/verify.sh
 ```
 
@@ -148,7 +147,7 @@ Termux funciona tanto com bootstrap novo quanto com Termux já usado (troca só 
 shell, preservando os dados).
 
 ```
-module/ArchLinux/     módulo KSU v1.4.0 (archctl, arch-enter, arch-install, adapt,
+module/ArchLinux/     módulo KSU v1.4.1 (archctl, arch-enter, arch-install, adapt,
                       share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}, webroot/index.html)
 pc/                   install.sh/uninstall.sh/verify.sh/preflight.sh (Linux) + install.ps1/.bat (Windows)
 rootfs/               sanitize.sh + build-rootfs.sh (geram o rootfs adaptado no aparelho)

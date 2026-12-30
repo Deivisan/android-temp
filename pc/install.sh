@@ -137,8 +137,8 @@ fi
 
 PUSHED_MODULE=0
 if [ "$NO_MODULE" = 0 ]; then
-  if [ -z "$MODULE_ZIP" ] && [ -f "$ROOT/out/ArchLinux-module-v1.4.0.zip" ]; then
-    MODULE_ZIP="$ROOT/out/ArchLinux-module-v1.4.0.zip"
+  if [ -z "$MODULE_ZIP" ] && [ -f "$ROOT/out/ArchLinux-module-v1.4.1.zip" ]; then
+    MODULE_ZIP="$ROOT/out/ArchLinux-module-v1.4.1.zip"
   fi
   if [ -n "$MODULE_ZIP" ]; then
     [ -f "$MODULE_ZIP" ] || dief "zip do modulo nao existe: $MODULE_ZIP"

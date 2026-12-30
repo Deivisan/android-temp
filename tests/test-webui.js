@@ -1,4 +1,4 @@
-// Teste estatico da WebUI v1.4.0 (index.html unico inline + JS valido) e guarda do service.sh.
+// Teste estatico da WebUI v1.4.1 (index.html unico inline + JS valido) e guarda do service.sh.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -46,4 +46,4 @@ new Function("window","document","setTimeout","clearTimeout","setInterval",sourc
 await handlers["#btn-termuxclick"]();
 assert(calls.filter(c=>c.includes("arch-install") && c.includes(" termux")).length===1, "Termux deve executar uma vez");
 assert(el("#toast").className.includes("bad"), "Termux deve exibir rc de erro, não status anterior");
-console.log("PASS: webui v1.4.0 (1 script inline, ids do instalador, JS valido) + service.sh guarda");
+console.log("PASS: webui v1.4.1 (1 script inline, ids do instalador, JS valido) + service.sh guarda");

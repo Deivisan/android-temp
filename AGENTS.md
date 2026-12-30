@@ -60,20 +60,20 @@ adb shell 'su -c id'                       # precisa conter uid=0
 
 # 2) baixa o zip do módulo do release (a menos que já exista em out/)
 mkdir -p out
-curl -fsSL -o out/ArchLinux-module-v1.4.0.zip \
-  https://github.com/Deivisan/android-temp/releases/download/v1.4.0/ArchLinux-module-v1.4.0.zip
+curl -fsSL -o out/ArchLinux-module-v1.4.1.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v1.4.1/ArchLinux-module-v1.4.1.zip
 
 # 3) instala TUDO pelo PC (Linux; no Windows use install.bat/install.ps1)
 #    instala/atualiza APKs se faltarem (baixa do release), instala o módulo via
 #    ksud module install (ou copia module/ArchLinux), extrai o rootfs, adapta, sobe sshd,
 #    aplica o wrapper do Termux e instala a chave SSH do PC
-bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-module-v1.4.0.zip
+bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-module-v1.4.1.zip
 
 # 4) verifica critérios de aceite (exit 0 = tudo verde)
 bash pc/verify.sh --serial 5T5LX8MJAMKZMZE6
 ```
 
-Se `out/ArchLinux-module-v1.4.0.zip` não existir e o `--module-zip` for omitido, o
+Se `out/ArchLinux-module-v1.4.1.zip` não existir e o `--module-zip` for omitido, o
 `install.sh` copia `module/ArchLinux` direto (via `arch-install --module-from`), que
 também deixa o módulo ativo sem reboot. Os APKs ausentes são baixados do release
 automaticamente (URLs em `module/ArchLinux/config.env`).
@@ -85,7 +85,7 @@ instala em `/data/adb/modules_update/ArchLinux` e **só entra em vigor no próxi
 SUSFS antigo, #1735); por isso o `pc/install.sh --module-zip` copia `module/ArchLinux`
 para a pasta ativa e instala tudo na hora, sem reboot.
 
-Flags úteis: `--official` (baixa o tarball oficial da ArchLinuxARM + aplica `adapt`),
+Flags úteis: `--official` (exige URL HTTPS e hash confiável configurados),
 `--local ARQ.tar.gz` (offline), `--no-termux`, `--no-module`, `--module-zip ARQ.zip`.
 
 O `install.sh` termina imprimindo `ssh -p 2222 -i ~/.ssh/rodin_arch root@<IP>`.
@@ -95,8 +95,8 @@ O `install.sh` termina imprimindo `ssh -p 2222 -i ~/.ssh/rodin_arch root@<IP>`.
 ```sh
 S=5T5LX8MJAMKZMZE6
 # 0) módulo KernelSU (sideload do zip; também pode ser feito em KernelSU → Módulos → Instalar de um arquivo)
-adb -s $S push out/ArchLinux-module-v1.4.0.zip /data/local/tmp/
-adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-module-v1.4.0.zip'"
+adb -s $S push out/ArchLinux-module-v1.4.1.zip /data/local/tmp/
+adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-module-v1.4.1.zip'"
 adb -s $S shell 'su -c "ls -l /data/adb/modules/ArchLinux/bin/arch-install"'
 
 # 1) rootfs + adapt + sshd (baixa 955 MB do release NO APARELHO e confere sha256)
@@ -149,7 +149,7 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 - Wrapper do Termux: arquivo regular (não symlink), modo `2755`, contém `arch-enter`;
   `~/.hushlogin` existe.
 - sshd do chroot escutando na porta 2222 (ou `arch-sshd status` ok).
-- `getenforce` anotado (Permissive é o estado testado).
+- `getenforce` anotado (Enforcing no rodin; retestar política da versão nova).
 
 ## Erros medidos e a correção (o pacote já aplica)
 
@@ -172,7 +172,7 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 | zstd do toybox falha (`error 11`) | zstd CLI quebrado no rodin | rootfs é `.tar.gz` |
 | WebUI em branco | webroot em contexto errado | `chcon -R u:object_r:system_file:s0 webroot` |
 | `adb: no devices/emulators found` / `error: closed` (USB cai) | cabo/porta instável | repetir `adb devices`; rodar scripts no aparelho (`/data/local/tmp/*.sh`) em vez de quoting inline; pausar reboot durante instalação |
-| Reboot por software (`adb reboot`/`svc power reboot`) aparece como `kernel_panic/AP_WDT` no AEE | rotulo do AEE do MTK para reset de AP neste ROM; boot volta em ~25 s e pstore nao muda (dump velho do 6.6.143) | nao e panic real; ligar pelo botao da `reboot_longkey`. Nao usar como indicador de falha |
+| Reboot por software (`adb reboot`/`svc power reboot`) aparece como `kernel_panic/AP_WDT` no AEE | rotulo do AEE do MTK para reset de AP neste ROM; boot volta em ~25 s e pstore nao muda (dump velho do 6.6.143) | nao conclua a causa pelo rotulo; correlacione boot_id, uptime e pstore |
 | Umount de clone do chroot desmonta `/dev/pts`/`/sys/fs/selinux` do host | toybox `mount` ignora `--make-rprivate`; rbind fica `shared:` peer do host | `make_chroot_private()` via `chroot $R /usr/bin/mount --make-rprivate` (util-linux) — o pacote ja faz |
 | `arch-enter: Permission denied` depois de `ksud module install` | instalador do ksud extrai scripts 644 | `customize.sh` no zip faz `chmod 755` + guarda no `post-fs-data.sh` |
 | `/tmp` do PC dá `EDQUOT` | tmpfs com quota | `TMPDIR=$HOME/.cache/tmp/opencode` |
@@ -188,8 +188,7 @@ adb -s $S shell 'su -c "logcat -d -t 400 | grep -i -E "selinux_android_setcontex
 adb -s $S shell 'su -c "arch-enter -c "id; hostname; zsh --version" 2>&1"'
 ```
 
-Reinstalar limpo (apaga só o chroot): `su -c 'sh /data/adb/modules/ArchLinux/bin/arch-install uninstall --purge --yes'`
-e rode o `install.sh` de novo. Atualizar por cima sem apagar dados: `arch-install install --force`.
+Para instalações existentes: `bash pc/verify.sh --health` e WebUI → Reparar. Não usar purge nem reextrair automaticamente.
 
 ## Auto-update do módulo (KernelSU Next/BakaSU)
 
@@ -229,4 +228,4 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 `adapt`, WebUI em `webroot/`, `share/kazuma/{profile.zsh,KAZUMA.md,opencode.jsonc}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
 `scripts/build-release.sh`, `tests/`, `docs/`. Release canônico: `Deivisan/android-temp`
-tag `v1.4.0` (assets: módulo zip, pc-installer zip, rootfs `.tar.gz` + sha256, 4 APKs).
+tag `v1.4.1` (ZIPs do módulo e instalador; rootfs e APKs permanecem na v1.4.0).

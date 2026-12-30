@@ -1,7 +1,7 @@
 {
-  "version": "1.4.0",
-  "versionCode": 10400,
-  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v1.4.0/ArchLinux-module-v1.4.0.zip",
-  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v1.4.0",
-  "sha256": "aa1c62b4a980bda7b0969d3a4e474b0fbdc2b0c6eaecb4b0e8943f5e5c420354"
+  "version": "1.4.1",
+  "versionCode": 10401,
+  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v1.4.1/ArchLinux-module-v1.4.1.zip",
+  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v1.4.1",
+  "sha256": "8a985368011f9e6f7c36e416d912f5494782fa89f86a2972b70b507e3ee5b6f6"
 }
