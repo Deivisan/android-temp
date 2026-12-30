@@ -21,9 +21,9 @@ credencial vem embutida.
 - ≥ 5 GB livres em `/data`.
 - Para instalar pelo PC: `adb` no PATH e depuração USB autorizada.
 
-## RC10 — app ArchLinux + autoinstalação + atualizador
+## 0.5 — app ArchLinux + autoinstalação + atualizador
 
-Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIPs com `bash scripts/build-full.sh` (requerem os payloads em `out/`). A versão estável 1.4.1 tem outro fluxo; não use seus scripts para testar esta candidata.
+Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIPs com `bash scripts/build-full.sh` (requerem os payloads em `out/`). Esta é a versão atual (único release, `v0.5`).
 
 1. No Android, instale o ZIP **Lite** (online) ou **Full** (offline) pelo KernelSU e reinicie.
 2. Abra a WebUI → **Instalar Arch**. O painel mostra etapas animadas, progresso e log ao vivo; se falhar, mostra diagnóstico copiável. Ao final, o app **ArchLinux** (`com.deivitech.archlinuxrodin`) é instalado automaticamente (a Full usa `payload/archlinux.apk`; a Lite baixa com SHA256).
@@ -32,9 +32,9 @@ Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIP
 
 **Marca universal:** hostname `Rodin`, prompt zsh `Rodin >`, agente OpenCode `Rodin` (`RODIN.md`) e sem dependências de módulos externos. Ao atualizar um Arch antigo, o reparo migra o perfil automaticamente. O fluxo padrão instala apenas o app ArchLinux; o APK base antigo do Termux continua opcional na Full. O instalador do PC só solicita a integração legada com `--with-termux` (Windows: `-WithTermux`). Essa opção pode gerar avisos do Android e exige autorização de root separada para o app. Não desative o Play Protect. Use `pc/verify.sh --with-termux` para conferir o wrapper, não para provar a concessão de root.
 
-## Versão estável 1.4.1 — instalar pelo módulo (WebUI do KernelSU — **sem PC**)
+## Versão 0.5 — instalar pelo módulo (WebUI do KernelSU — **sem PC**)
 
-1. Baixe `ArchLinux-module-v1.4.1.zip` da [release v1.4.1](../../releases/tag/v1.4.1).
+1. Baixe `ArchLinux-Lite-v0.5.zip` (online) ou `ArchLinux-Full-v0.5.zip` (offline) da [release v0.5](../../releases/tag/v0.5).
 2. KernelSU Next → **Módulos** → **Instalar de um arquivo** → escolha o zip.
 3. Reinicie manualmente quando solicitado pelo gerenciador. Abra a **WebUI** do módulo → **Instalar Arch** (baixa o rootfs pronto do release,
    confere sha256, extrai, adapta e sobe o sshd). A barra mostra o estágio.
@@ -42,9 +42,9 @@ Na branch `feat/rodin-full`, gere o APK com `bash scripts/build-apk.sh` e os ZIP
 5. Abra o Termux → autorize o pedido de root do KernelSU (uma vez) → ele entra **direto**
    no Arch, com tudo montado e sem banner.
 
-## Versão estável 1.4.1 — instalar pelo PC (Linux ou Windows)
+## Versão 0.5 — instalar pelo PC (Linux ou Windows)
 
-1. Baixe `pc-installer-v1.4.1.zip`, extraia.
+1. Use o ZIP Lite/Full da [release v0.5](../../releases/tag/v0.5) com `pc/install.sh --module-zip ...`.
 2. Linux: `./install.sh` — Windows: `install.bat` (requer `adb` no PATH).
 3. Flags: `--official` (bloqueado até configurar URL HTTPS e hash confiável), `--local ARQ.tar`
    (offline), `--module-zip ZIP` (sideload do módulo via `ksud module install`),
@@ -145,16 +145,16 @@ medidos e correções, regras de segurança) está em **[`AGENTS.md`](AGENTS.md)
 
 ```sh
 bash pc/preflight.sh          # diagnostico SOMENTE LEITURA (sempre primeiro)
-curl -fsSL -o out/ArchLinux-module-v1.4.1.zip \
-  https://github.com/Deivisan/android-temp/releases/download/v1.4.1/ArchLinux-module-v1.4.1.zip
-bash pc/install.sh --module-zip out/ArchLinux-module-v1.4.1.zip
+curl -fsSL -o out/ArchLinux-Lite-v0.5.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v0.5/ArchLinux-Lite-v0.5.zip
+bash pc/install.sh --module-zip out/ArchLinux-Lite-v0.5.zip
 bash pc/verify.sh
 ```
 
 Nesta branch, `pc/install.sh` instala o módulo, configura o Arch e a chave SSH. A integração com Termux é opcional.
 
 ```
-module/ArchLinux/     módulo KSU v1.4.1 (archctl, arch-enter, arch-install, adapt,
+module/ArchLinux/     módulo KSU v0.5 (archctl, arch-enter, arch-install, adapt,
                       share/rodin/{profile.zsh,RODIN.md,opencode.jsonc}, webroot/index.html)
 pc/                   install.sh/uninstall.sh/verify.sh/preflight.sh (Linux) + install.ps1/.bat (Windows)
 rootfs/               sanitize.sh + build-rootfs.sh (geram o rootfs adaptado no aparelho)

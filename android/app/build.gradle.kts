@@ -16,8 +16,8 @@ android {
         applicationId = "com.deivitech.archlinuxrodin"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 5
+        versionName = "0.5"
         ndk {
             abiFilters += "arm64-v8a"
         }

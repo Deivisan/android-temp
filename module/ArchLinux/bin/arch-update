@@ -44,7 +44,12 @@ trap 'rm -rf "$LOCK" 2>/dev/null' EXIT INT TERM
 EDITION=Full
 grep -qx 'OFFLINE=1' "$CONFIG" 2>/dev/null || EDITION=Lite
 CURRENT_TAG=${MODULE_RELEASE:-}
-[ -n "$CURRENT_TAG" ] || CURRENT_TAG=$(sed -n 's/^version=1\.5\.0-[a-z]*\.rc\([0-9]*\).*/v1.5.0-rc\1/p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+if [ -z "$CURRENT_TAG" ]; then
+  _mver=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+  _base=${_mver%%-*}
+  _base=${_base%%.rc*}
+  [ -n "$_base" ] && CURRENT_TAG="v$_base"
+fi
 
 chroot_run() {
   chroot "$R" /usr/bin/env -i HOME=/root TERM=dumb LANG=C.UTF-8 \
