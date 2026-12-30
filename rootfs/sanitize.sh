@@ -21,6 +21,12 @@ rm -f "$R"/root/.*history "$R"/home/*/.*history 2>/dev/null
 rm -rf "$R"/home/*/.local/share/opencode "$R"/home/*/.local/state/opencode "$R"/home/*/.config/opencode "$R"/home/*/.cache/opencode 2>/dev/null
 rm -rf "$R"/root/.local/share/opencode "$R"/root/.local/state/opencode "$R"/root/.config/opencode "$R"/root/.cache/opencode 2>/dev/null
 
+# perfis antigos (devsan/kazuma) e zshrc legado — o adapt instala o perfil Rodin
+rm -rf "$R"/root/.config/devsan "$R"/home/*/.config/devsan 2>/dev/null
+for _z in "$R"/root/.zshrc "$R"/home/*/.zshrc; do
+  [ -f "$_z" ] && grep -qE 'devsan|KAZUMA|kazuma' "$_z" 2>/dev/null && rm -f "$_z" 2>/dev/null
+done
+
 # cache do pacman
 rm -rf "$R"/var/cache/pacman/pkg/* 2>/dev/null
 

@@ -25,7 +25,8 @@ LITE="out/ArchLinux-Lite-$TAG.zip"
 FULL="out/ArchLinux-Full-$TAG.zip"
 LSHA=$(sha256sum "$LITE" | awk '{print $1}')
 FSHA=$(sha256sum "$FULL" | awk '{print $1}')
-sha256sum "$APK" "$LITE" "$FULL" out/rootfs-archlinuxarm-rodin-*.tar.gz out/termux-*.apk > "out/ArchLinux-$TAG-SHA256SUMS"
+ROOTFS_FILE="out/$(basename "$(sed -n 's|^ROOTFS_URL=||p' module/ArchLinux/config.env)")"
+sha256sum "$APK" "$LITE" "$FULL" "$ROOTFS_FILE" out/termux-*.apk > "out/ArchLinux-$TAG-SHA256SUMS"
 
 python3 - "$TAG" "$MODV" "$MODC" "$LSHA" "$FSHA" <<'PYEOF'
 import json, sys

@@ -73,7 +73,7 @@ grep -qF 'PROMPT=' "$R/root/.config/rodin/profile.zsh"
 grep -qF "Rodin > " "$R/root/.config/rodin/profile.zsh"
 grep -qF '"default_agent": "rodin"' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF '"rodin": {' "$R/root/.config/opencode/opencode.jsonc"
-grep -qF 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
+grep -qF 'big-pickle' "$R/root/.config/opencode/opencode.jsonc"
 [ -f "$R/root/.config/opencode/RODIN.md" ]
 grep -qF 'Host: **Rodin**' "$R/root/.config/opencode/RODIN.md"
 # idempotente (nao duplica o source no .zshrc)
