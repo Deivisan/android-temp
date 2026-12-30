@@ -5,7 +5,7 @@
 #   archctl doctor            diagnostico completo (nao altera nada)
 #   archctl repair [--quiet]  politica + montes + tty + arquivos
 #   archctl mounts            so remonta
-#   archctl policy            so reaplica a politica SELinux
+#   archctl policy            aplicacao ao vivo bloqueada
 #   archctl ttyfix            guarda do gpm.sh/zprofile
 #   archctl files             DNS/hosts/TZ/perms
 #   archctl sessions          processos rodando dentro do chroot
@@ -253,26 +253,8 @@ do_mounts() {
 }
 
 do_policy() {
-  sec_begin "politica SELinux"
-  warn "apply em runtime: com SUSFS antigo pode quebrar apps (setcontext); prefira reiniciar (o boot aplica no post-fs-data)"
-  if [ ! -x "$KSUD" ]; then
-    fail "ksud ausente em $KSUD"
-    sec_end
-    return 1
-  fi
-  rules=$(grep -Ec '^(allow|permissive|type|attribut)' "$MOD/sepolicy.rule" 2>/dev/null)
-  [ -n "$rules" ] || rules=0
-  : > "$TMPF"
-  "$KSUD" sepolicy apply "$MOD/sepolicy.rule" >"$TMPF" 2>&1
-  rc=$?
-  if [ "$rc" -eq 0 ]; then
-    ok "$rules regras aplicadas (permissive untrusted_app_27)"
-  else
-    fail "ksud sepolicy apply falhou (rc=$rc)"
-    tail -4 "$TMPF" 2>/dev/null | sed 's/^/            /'
-  fi
-  sec_end
-  [ "$rc" -eq 0 ]
+  echo "Politica gerenciada pelo KernelSU no boot. Aplicacao ao vivo bloqueada." >&2
+  return 1
 }
 
 do_ttyfix() {
@@ -363,7 +345,7 @@ heal_webroot() {
 do_repair() {
   T0=$(now_ms)
   line "repair iniciado (modulo $MOD)"
-  do_mounts
+  do_mounts || { summary; return 1; }
   # politica SELinux: aplicada no boot pelo post-fs-data. NAO reaplicar em runtime:
   # com SUSFS v2.4.0 (KernelSU-Next #1735 / susfs MR28) um apply pos-boot pode
   # quebrar selinux_android_setcontext de todos os apps (setcon Invalid argument).
@@ -403,7 +385,7 @@ do_status() {
   fi
   echo "distro    : $(distro_name)"
   echo "modulo    : v$(module_version) $([ -f "$MOD/disable" ] && echo '(desabilitado)' || echo '(habilitado)')"
-  echo "selinux   : $(getenforce 2>/dev/null) — permissive por dominio (untrusted_app_27)"
+  echo "selinux   : $(getenforce 2>/dev/null)"
   echo "montagens :"
   mount_policy > "$TMPF"
   while IFS='=' read -r k pt; do
@@ -573,11 +555,13 @@ case "$1" in
   status)
     [ "$2" = "--json" ] && do_status_json || do_status
     ;;
-  doctor)
-    do_doctor 2>&1 | tee -a "$LOG/doctor.log"
-    ;;
-  repair)
-    do_repair 2>&1 | tee -a "$LOG/repair.log"
+  doctor|repair)
+    report=$(mktemp "${TMPDIR:-/data/local/tmp}/.arch-report.XXXXXX") || exit 1
+    "do_$1" >"$report" 2>&1
+    result=$?
+    tee -a "$LOG/$1.log" <"$report"
+    rm -f "$report"
+    exit "$result"
     ;;
   mounts) do_mounts ;;
   policy) do_policy ;;
@@ -602,7 +586,7 @@ archctl — chroot Arch Linux ARM (rodin)
   doctor            diagnostico completo, nao altera nada
   repair            politica + montes + tty + arquivos + webui
   mounts            aplica a politica canônica e valida o marker
-  policy            so reaplica a politica SELinux
+  policy            aplicacao ao vivo bloqueada
   ttyfix            guarda do gpm.sh / zprofile
   files             DNS / hosts / timezone / perms
   webui             permissoes e contexto do webroot

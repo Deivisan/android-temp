@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if grep -Eq '^[[:space:]]*permissive[[:space:]]' module/ArchLinux/sepolicy.rule; then echo "FAIL: dominio permissivo"; exit 1; fi
+if grep -Eq '^[^#]*sepolicy apply' module/ArchLinux/bin/archctl; then echo "FAIL: aplica politica em runtime"; exit 1; fi
 . module/ArchLinux/config.env
 
 [ "${RELEASE_TAG:-}" = "v1.4.0" ]

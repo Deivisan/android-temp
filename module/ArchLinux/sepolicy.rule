@@ -1,13 +1,4 @@
-# Arch Linux (chroot) — politica SELinux do rodin (Android 17 / POCO X7 Pro)
-#
-# Contexto: o Android 17 removeu o allow de exec de app_data_file para
-# untrusted_app_27, entao o Termux nao consegue executar $PREFIX/bin/login
-# ("Permission denied") e nenhuma sessao abre.
-#
-# O kernel do rodin e enforcing-only (setenforce 0 falha), portanto o caminho
-# efetivo e permissive POR DOMINIO: apenas o dominio do Termux relaxa, o resto
-# do sistema continua enforced.
-
+# KernelSU carrega no boot. Nunca tornar permissivo o dominio compartilhado entre apps.
 # --- allows explicitos (mantem o maximo possivel sob enforcing) ---
 allow untrusted_app_27 app_data_file file { execute execute_no_trans getattr read open map entrypoint }
 allow untrusted_app_27 app_data_file lnk_file { read getattr }
@@ -18,6 +9,3 @@ allow untrusted_app_27 system_file file { execute execute_no_trans getattr read 
 allow untrusted_app_27 rootfs file { read open getattr }
 allow untrusted_app_27 untrusted_app_27 process execute_no_trans
 allow untrusted_app_27 self process { fork sigchld }
-
-# --- permissive por dominio (decisao do dono do device) ---
-permissive untrusted_app_27

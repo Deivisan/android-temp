@@ -9,8 +9,9 @@ mkdir -p "$LOG" 2>/dev/null
   if [ ! -d /data/arch/usr ]; then
     echo "  [ aviso ] chroot ausente em /data/arch — instale pela WebUI"
     echo "=== fim ==="
+    exit 0
   else
-    sh "$MODDIR/bin/archctl" repair --boot
+    sh "$MODDIR/bin/archctl" repair --boot || exit 1
   fi
   echo "=== fim $(date '+%F %T') ==="
 } >> "$LOG/boot.log" 2>&1

@@ -82,6 +82,7 @@ fi
 [[ ! -e "$T/root/run/.devsan-mounts-ok" ]]
 grep -q '\[ FALHA \]' "$T/archctl.noop.out"
 
+if sh "$T/module/bin/archctl" doctor >"$T/doctor.fail" 2>&1; then echo "FAIL: tee ocultou rc do doctor"; exit 1; fi
 # arch-enter usa a mesma política e limpa o temporário 0600 do comando.
 export ARCH_TEST_MOUNT_MODE=ok
 export ARCH_ROOT="$T/root"
