@@ -155,8 +155,18 @@ if full >/dev/null 2>&1; then echo 'FAIL: Full sem payload usou rede'; exit 1; f
 echo bad > "$MOD/payload/rootfs.tar.gz"
 if full >/dev/null 2>&1; then echo 'FAIL: Full aceitou corrupcao'; exit 1; fi
 cp "$FAKE_TAR" "$MOD/payload/rootfs.tar.gz"
+if AI_CONFIG="$T/config.env" AI_ROOT="$T/truncated" sh "$ENGINE" install >/dev/null 2>&1; then
+  echo 'FAIL: Full com config truncado usou rede'; exit 1
+fi
+for mode in missing corrupt; do
+  if [ "$mode" = corrupt ]; then echo BAD > "$MOD/payload/termux.apk"; fi
+  if AI_CONFIG="$T/full.env" AI_TERMUX_DIR="$T/bad-app" FAKE_PM_MAKES_TERMUX="$T/bad-app" sh "$ENGINE" termux >/dev/null 2>&1; then
+    echo "FAIL: APK $mode aceito"; exit 1
+  fi
+  test ! -s "$T/log/pm.log"
+done
 cp "$FAKE_TAR" "$MOD/payload/termux.apk"
-full >/dev/null
+FAKE_CURL_FAIL=1 full >/dev/null
 AI_CONFIG="$T/full.env" AI_TERMUX_DIR="$T/full-app" FAKE_PM_MAKES_TERMUX="$T/full-app" sh "$ENGINE" termux >/dev/null
 test -f "$T/full-app/files/home/.termux/shell"
 rm "$T/offline/usr/bin/hostname"
@@ -165,6 +175,7 @@ test -x "$T/offline/usr/local/bin/hostname"
 test ! -s "$T/log/curl.log"
 test -f "$MOD/payload/rootfs.tar.gz"
 test -f "$MOD/payload/termux.apk"
+mv "$MOD/payload" "$T/finished-payload"
 # (a) status antes: nao instalado
 out=$(sh "$ENGINE" status --json)
 echo "$out" | grep -q '"installed":false'

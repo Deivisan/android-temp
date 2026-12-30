@@ -48,7 +48,12 @@ die() { # msg [rc]
 }
 
 load_config() {
-  [ -f "$CONFIG" ] && . "$CONFIG"
+  if [ -d "$MODDIR/payload" ] || grep -q '^version=.*-full\.' "$MODDIR/module.prop" 2>/dev/null; then
+    [ -r "$CONFIG" ] && grep -qx 'OFFLINE=1' "$CONFIG" || { warn "Full: config ausente ou incompleta"; exit 1; }
+    . "$CONFIG" && [ "${OFFLINE:-0}" = 1 ] || exit 1
+  elif [ -f "$CONFIG" ]; then
+    . "$CONFIG" || exit 1
+  fi
   return 0
 }
 
