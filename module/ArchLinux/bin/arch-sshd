@@ -63,10 +63,11 @@ status() {
   if running; then
     echo "arch-sshd: RODANDO (pid $(cat "$PIDF"))"
     # 2222 = 08AE em hex no /proc/net/tcp
-    if grep -qi ':08AE ' /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
+    if awk 'toupper($2) ~ /:08AE$/ && $4=="0A" {found=1} END {exit !found}' /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
       echo "porta 2222: ESCUTANDO"
     else
       echo "porta 2222: nao encontrada em /proc/net/tcp"
+      return 3
     fi
   else
     echo "arch-sshd: PARADO"

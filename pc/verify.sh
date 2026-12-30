@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # verify.sh — criterios de aceite do Arch/Kazuma no rodin via adb (exit 0 = tudo verde)
-# uso: verify.sh [--serial SERIAL]
+# uso: verify.sh [--serial SERIAL] [--health]
 set -euo pipefail
-SERIAL=""
+SERIAL=""; HEALTH=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --health) HEALTH=1; shift ;;
     --serial) SERIAL=${2:-}; shift 2 ;;
-    -h|--help) echo "uso: verify.sh [--serial SERIAL]"; exit 0 ;;
+    -h|--help) echo "uso: verify.sh [--serial SERIAL] [--health]"; exit 0 ;;
     *) echo "verify: opcao desconhecida: $1" >&2; exit 2 ;;
   esac
 done
@@ -36,9 +37,13 @@ case "$out" in *uid=0*) ok "arch-enter: uid=0 dentro do chroot";; *) fail "arch-
 out=$(sh_su '/data/adb/arch-enter -c "hostname"' || true)
 case "$out" in *KAZUMA*) ok "hostname KAZUMA no chroot";; *) fail "hostname no chroot: '$out'";; esac
 
-out=$(sh_su 'cat /data/local/tmp/arch-install.status' || true)
-printf '%s' "$out" | grep -q '^stage=done' && ok "status stage=done" || fail "status sem stage=done"
-printf '%s' "$out" | grep -q '^rc=0' && ok "status rc=0" || fail "status sem rc=0"
+if [ "$HEALTH" = 1 ]; then
+  echo "  [ info ] saude atual; historico do instalador nao avaliado"
+else
+  out=$(sh_su 'cat /data/local/tmp/arch-install.status' || true)
+  printf '%s\n' "$out" | grep -qx 'stage=done' && ok "status stage=done" || fail "status sem stage=done"
+  printf '%s\n' "$out" | grep -qx 'rc=0' && ok "status rc=0" || fail "status sem rc=0"
+fi
 
 out=$(sh_su 'test -x /data/arch/usr/bin/zsh && test -x /data/arch/root/.local/bin/OpenCode-Rodin && test -e /data/arch/root/.local/bin/opencode && echo sim' || true)
 case "$out" in *sim*) ok "zsh e OpenCode-Rodin/opencode no chroot";; *) fail "zsh/OpenCode ausentes no chroot";; esac
@@ -47,7 +52,11 @@ out=$(sh_su 'S=/data/data/com.termux/files/home/.termux/shell; if [ -f $S ] && [
 case "$out" in *sim*) ok "wrapper do Termux (arquivo 2755 + arch-enter + hushlogin)";; *) fail "wrapper do Termux incompleto: '$out'";; esac
 
 out=$(sh_su 'sh /data/adb/modules/ArchLinux/bin/arch-sshd status' || true)
-printf '%s' "$out" | grep -qiE 'rodando|running|ativo|ok|[0-9]+' && ok "sshd: $out" || fail "sshd nao subiu: '$out'"
+if grep -q '^arch-sshd: RODANDO ' <<< "$out" && grep -qx 'porta 2222: ESCUTANDO' <<< "$out"; then
+  ok "sshd: processo ativo e porta 2222 escutando"
+else
+  fail "sshd sem listener confirmado: $out"
+fi
 
 out=$(sh_su 'getenforce' || true)
 echo "  [ info ] SELinux: $out"

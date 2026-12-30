@@ -21,10 +21,10 @@ case "$cmd" in
       *"archive-doctor"*) echo "falhas=0" ;;
       *"arch-enter -c \"id\""*) echo "uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0" ;;
       *"hostname"*) echo "KAZUMA" ;;
-      *"arch-install.status"*) printf 'stage=done\npct=100\nmsg=ok\nrc=0\n' ;;
+      *"arch-install.status"*) if [ "${FAKE_IDLE:-0}" = 1 ]; then echo stage=idle; echo rc=0; exit; fi; printf 'stage=done\npct=100\nmsg=ok\nrc=0\n' ;;
       *"test -x /data/arch/usr/bin/zsh"*"test -x /data/arch/root/.local/bin/OpenCode-Rodin"*"test -e /data/arch/root/.local/bin/opencode"*) echo sim ;;
       *".termux/shell"*) echo sim ;;
-      *"arch-sshd status"*) echo "rodando (porta 2222)" ;;
+      *"arch-sshd status"*) echo "arch-sshd: RODANDO (pid 55)"; if [ "${FAKE_NO_LISTEN:-0}" = 1 ]; then echo 'porta 2222: nao encontrada'; else echo 'porta 2222: ESCUTANDO'; fi ;;
       *"getenforce"*) echo "Permissive" ;;
       *) echo ok ;;
     esac ;;
@@ -43,4 +43,8 @@ out=$(FAKE_VERIFY_BAD=1 bash "$REPO/pc/verify.sh" --serial 5T5LX8MJAMKZMZE6 2>&1
 set -e
 [ "$rc" != 0 ]
 printf '%s\n' "$out" | grep -q 'verify: FALHOU'
+if FAKE_NO_LISTEN=1 bash "$REPO/pc/verify.sh" >/dev/null; then echo "FAIL: aceitou porta sem listener"; exit 1; fi
+if FAKE_IDLE=1 bash "$REPO/pc/verify.sh" >/dev/null; then echo "FAIL: aceitou instalacao sem done"; exit 1; fi
+out=$(FAKE_IDLE=1 bash "$REPO/pc/verify.sh" --health)
+grep -q 'saude atual' <<< "$out"
 echo "PASS: pc/verify.sh (adb fake: tudo verde + falha detectada)"
