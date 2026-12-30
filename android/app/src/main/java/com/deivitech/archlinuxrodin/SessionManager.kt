@@ -154,9 +154,13 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
     fun restartSession(sessionId: String) {
         val old = sessionMap[sessionId]
         if (old != null && old.isRunning) old.finishIfRunning()
-        sessionMap[sessionId] = buildSession(sessionId)
-        statuses[sessionId] = SessionStatus(true)
-        focusedSessionId = sessionId
+        try {
+            sessionMap[sessionId] = buildSession(sessionId)
+            statuses[sessionId] = SessionStatus(true)
+            focusedSessionId = sessionId
+        } catch (t: Throwable) {
+            statuses[sessionId] = SessionStatus(false, 1)
+        }
     }
 
     fun focusedSession(): TerminalSession? = focusedSessionId?.let { sessionMap[it] }

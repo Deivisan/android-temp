@@ -208,8 +208,19 @@
     <div class="cell"><span class="k">bateria</span><b id="m-bat">—</b></div>
   </section>
 
+  <section class="card" id="upd-card">
+    <div class="card-head">
+      <span class="dot" id="upd-dot"></span>
+      <span class="name">Atualizações</span>
+      <span class="state" id="upd-state">—</span>
+    </div>
+    <div class="inst-msg" id="upd-msg">consultando o GitHub…</div>
+    <pre id="upd-log" style="display:none"></pre>
+  </section>
+
   <div class="row">
     <button class="primary" id="btn-repair" disabled>Reparar</button>
+    <button id="btn-update" disabled>Atualizar Arch</button>
     <button id="btn-logs">Logs</button>
   </div>
 
@@ -323,6 +334,7 @@
     toast(res.errno === 0 ? 'ok' : 'erro ' + res.errno, res.errno === 0 ? 'ok' : 'bad');
   }
   $('#btn-repair').addEventListener('click', repairArch);
+  $('#btn-update').addEventListener('click', startUpdate);
   $('#btn-logs').addEventListener('click', function () {
     runCmd('for f in ' + MOD + '/log/install.log ' + MOD + '/log/repair.log; do if [ -f "$f" ]; then echo "== ${f##*/} =="; tail -80 "$f"; fi; done; sh ' + BIN + ' logs 40', 'Instalação · Reparo · Boot');
   });
@@ -471,6 +483,7 @@
     $('#btn-shell').disabled = !installed;
     $('#btn-run').disabled = !installed;
     $('#btn-repair').disabled = !installed;
+    var ub = $('#btn-update'); if (ub) ub.disabled = !installed || !!updPoll;
     $('#inst-bar-fill').style.width = pct + '%';
     var pctEl = $('#inst-pct'); if (pctEl) pctEl.textContent = pct + '%';
     var raw = (st && st.msg) || (s && s.msg) || '';
@@ -550,8 +563,110 @@
     $('#cmd').focus();
     $('#cmd').scrollIntoView({block:'center'});
   });
+  /* ---------- atualizador (arch-update) ---------- */
+  var AUPD = MOD + '/bin/arch-update';
+  var USTATUS = '/data/local/tmp/arch-update.status';
+  var ULOG = MOD + '/log/update.log';
+  var updPoll = null;
+  var upd = { stage: '', msg: '', reboot: 0, installed: '', remote: '', rc: 0 };
+  function updPaint() {
+    var dot = $('#upd-dot'), state = $('#upd-state'), msg = $('#upd-msg'), logEl = $('#upd-log');
+    if (!dot) return;
+    var running = upd.stage && upd.stage !== 'done' && upd.stage !== 'error' && upd.stage !== '';
+    var failed = upd.stage === 'error';
+    var done = upd.stage === 'done';
+    dot.className = 'dot ' + (failed ? 'bad' : (running ? 'warn' : (done ? (upd.reboot ? 'warn' : 'on') : '')));
+    if (running) {
+      state.textContent = 'atualizando';
+      msg.textContent = upd.msg || 'iniciando…';
+    } else if (failed) {
+      state.textContent = 'erro';
+      msg.textContent = upd.msg || 'a atualização falhou';
+    } else if (done) {
+      state.textContent = upd.reboot ? 'reinicie' : 'atualizado';
+      msg.textContent = upd.msg || (upd.reboot ? 'reinicie para aplicar o módulo novo' : 'Arch e módulo em dia');
+    } else if (upd.installed) {
+      var same = upd.installed === upd.remote;
+      dot.className = 'dot ' + (same ? 'on' : 'warn');
+      state.textContent = same ? 'atualizado' : 'nova versão';
+      msg.textContent = 'instalado ' + upd.installed + ' · GitHub ' + (upd.remote || '?') + (same ? '' : ' — toque em Atualizar Arch');
+    } else {
+      state.textContent = '—';
+    }
+    if (logEl) {
+      var showLog = running || failed || (done && upd.reboot);
+      logEl.style.display = showLog ? 'block' : 'none';
+    }
+  }
+  async function checkUpdate() {
+    var r = await exec('sh ' + AUPD + ' --check', 40000);
+    var txt = (r.stdout || '') + '\n' + (r.stderr || '');
+    var mi = txt.match(/instalado:\s*(\S+)/);
+    var mr = txt.match(/github:\s*(\S+)/);
+    var ms = txt.match(/status:\s*([^\n]+)/);
+    upd.installed = mi ? mi[1] : '';
+    upd.remote = mr ? mr[1] : '';
+    if (!upd.stage || upd.stage === 'done' || upd.stage === 'error') upd.stage = '';
+    if (!upd.installed) {
+      var dot = $('#upd-dot'), state = $('#upd-state'), msg = $('#upd-msg');
+      if (dot) dot.className = 'dot bad';
+      if (state) state.textContent = 'sem resposta';
+      if (msg) msg.textContent = ms ? ms[1] : 'não consegui consultar o GitHub';
+      return;
+    }
+    updPaint();
+  }
+  async function loadUpdateLog() {
+    var r = await exec('tail -n 14 ' + ULOG + ' 2>/dev/null', 4000);
+    var t = (r.stdout || '').trim();
+    var logEl = $('#upd-log');
+    if (logEl && t) logEl.textContent = t;
+  }
+  function updParse(text) {
+    var o = {};
+    String(text || '').split('\n').forEach(function (l) {
+      var i = l.indexOf('=');
+      if (i > 0) o[l.slice(0, i)] = l.slice(i + 1);
+    });
+    return o;
+  }
+  function startUpdPoll() {
+    if (updPoll) return;
+    updPoll = setInterval(async function () {
+      var r = await exec('cat ' + USTATUS + ' 2>/dev/null', 5000);
+      var st = updParse(r.stdout);
+      if (st.stage) {
+        upd.stage = st.stage;
+        upd.msg = st.msg || '';
+        upd.rc = Number(st.rc || 0);
+        upd.reboot = Number(st.reboot || 0);
+      }
+      await loadUpdateLog();
+      updPaint();
+      if (upd.stage === 'done' || upd.stage === 'error') {
+        clearInterval(updPoll); updPoll = null;
+        toast(upd.stage === 'done' ? (upd.reboot ? 'Atualizado — reinicie o aparelho' : 'Tudo atualizado') : ('erro: ' + (upd.msg || '')), upd.stage === 'done' ? 'ok' : 'bad');
+        refresh();
+        checkUpdate();
+      }
+    }, 2000);
+  }
+  async function startUpdate() {
+    if (updPoll) return;
+    var btn = $('#btn-update'); if (btn) btn.disabled = true;
+    upd.stage = 'start'; upd.msg = 'iniciando atualização…'; upd.reboot = 0;
+    updPaint();
+    var r = await exec('umask 077; mkdir -p ' + MOD + '/log || exit 1; nohup sh ' + AUPD + ' </dev/null >' + ULOG + ' 2>&1 &', 5000);
+    if (r.errno !== 0) {
+      upd.stage = 'error'; upd.msg = 'não consegui iniciar a atualização';
+      updPaint();
+      if (btn) btn.disabled = false;
+      return;
+    }
+    startUpdPoll();
+  }
   /* ---------- boot ---------- */
-  refresh(); recursos(); refreshInstall();
+  refresh(); recursos(); refreshInstall(); checkUpdate();
 })();
 </script>
 </body>

@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 
+const val REOPEN_NOTIF_ID = 1001
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -14,6 +16,9 @@ class MainActivity : ComponentActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
+        try {
+            (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(REOPEN_NOTIF_ID)
+        } catch (_: Throwable) {}
         val app = application as ArchApp
         setContent {
             ArchTheme {

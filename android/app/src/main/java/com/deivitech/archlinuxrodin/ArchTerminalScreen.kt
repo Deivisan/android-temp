@@ -2,6 +2,7 @@ package com.deivitech.archlinuxrodin
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -247,15 +248,15 @@ private fun TerminalPane(sessionId: String, manager: SessionManager, settings: S
         modifier.fillMaxSize().background(Color(theme.background))
             .border(if (focused) 1.dp else 0.dp, Color(0x6632C5FF))
     ) {
-        if (session != null) {
+        if (status?.running == false) {
+            // Sem AndroidView por baixo: os botões do overlay precisam receber toque.
+            FinishedOverlay(sessionId, status.exitCode, manager, modifier = Modifier.fillMaxSize())
+        } else if (session != null) {
             key(sessionId) {
                 TerminalSurface(session, sessionId, manager, settings, modifiers)
             }
         } else {
             Text("Sessão indisponível", color = DimColor, modifier = Modifier.align(Alignment.Center))
-        }
-        if (status?.running == false) {
-            FinishedOverlay(sessionId, status.exitCode, manager)
         }
         if (showClose) {
             Box(
@@ -327,10 +328,13 @@ private fun TerminalSurface(session: TerminalSession, sessionId: String, manager
 }
 
 @Composable
-private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionManager) {
+private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionManager, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val rootProblem = exitCode == 1 || exitCode == 127 || exitCode == null
-    Box(Modifier.fillMaxSize().background(Color(0xCC0B0F14)), contentAlignment = Alignment.Center) {
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> reconnectWithRoot(context, manager, sessionId, granted) }
+    Box(modifier.background(Color(0xFF0B0F14)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(22.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111A25))
                 .border(1.dp, Color(0xFF2A4055), RoundedCornerShape(16.dp)).padding(20.dp),
@@ -340,7 +344,7 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
             Spacer(Modifier.height(8.dp))
             Text(
                 if (rootProblem) {
-                    "Falta liberar o root para o ArchLinux. Abra o KernelSU → Superusuário → ative ArchLinux e toque em Reconectar. Se o ArchLinux ainda não foi instalado, instale o módulo primeiro." +
+                    "Falta liberar o root para o ArchLinux. Abra o gerenciador root (KernelSU, FinaSU, BakaSU…) → Superusuário → ative ArchLinux e toque em Reconectar. Se o ArchLinux ainda não foi instalado, instale o módulo primeiro." +
                         (exitCode?.let { " (código $it)" } ?: "")
                 } else {
                     "Esta sessão terminou (código $exitCode). Toque em Nova sessão para abrir outro shell."
@@ -350,11 +354,26 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (rootProblem) {
-                    Button(onClick = { openKernelSU(context) }) {
-                        Text("Abrir KernelSU")
+                    Button(onClick = {
+                        if (!openRootManager(context)) {
+                            Toast.makeText(context, "Abra o gerenciador root manualmente (KernelSU, FinaSU, BakaSU…).", Toast.LENGTH_LONG).show()
+                        }
+                    }) {
+                        Text("Abrir gerenciador root")
                     }
                 }
-                Button(onClick = { manager.restartSession(sessionId) }) {
+                Button(onClick = {
+                    if (!rootProblem) {
+                        manager.restartSession(sessionId)
+                    } else {
+                        val needPerm = android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, android.Manifest.permission.POST_NOTIFICATIONS
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (needPerm) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else reconnectWithRoot(context, manager, sessionId, true)
+                    }
+                }) {
                     Text(if (rootProblem) "Reconectar" else "Nova sessão")
                 }
             }
@@ -362,13 +381,102 @@ private fun FinishedOverlay(sessionId: String, exitCode: Int?, manager: SessionM
     }
 }
 
-private fun openKernelSU(context: Context) {
-    for (pkg in listOf("com.rifsxd.ksunext", "me.weishu.kernelsu", "com.rifsxd.ksu")) {
-        val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: continue
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        return
+/**
+ * Reconecta depois de o usuário liberar o root no gerenciador.
+ *
+ * Por que fechar e abrir resolve: o KernelSU marca cada processo no nascimento
+ * (setresuid do zygote) com uma flag de tarefa; só processos marcados têm o
+ * hook de execve do su ativo. Um processo que nasceu com o root negado fica
+ * desmarcado para sempre — o su novo ali sai com código 1 mesmo depois de
+ * liberar o root. Processo novo (app reaberto) já nasce marcado.
+ *
+ * Como o Android 15+ bloqueia o app de trazer a própria UI do background
+ * (BAL), o botão fecha o app na hora e deixa uma notificação: um toque nela
+ * abre a MainActivity num processo novo, direto no shell.
+ */
+private fun reconnectWithRoot(context: Context, manager: SessionManager, sessionId: String, notifyAllowed: Boolean) {
+    manager.restartSession(sessionId)
+    Thread {
+        try { Thread.sleep(1200) } catch (_: InterruptedException) { return@Thread }
+        val st = manager.statuses[sessionId]
+        if (st != null && !st.running && (st.exitCode == 1 || st.exitCode == 127)) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post { closeAndNotify(context, notifyAllowed) }
+        }
+    }.start()
+}
+
+private fun closeAndNotify(context: Context, notifyAllowed: Boolean) {
+    if (notifyAllowed) {
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            if (nm != null) {
+                val ch = android.app.NotificationChannel(
+                    "reopen", "Reabrir terminal", android.app.NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    description = "Avisa quando o root é liberado e o terminal precisa reabrir"
+                }
+                nm.createNotificationChannel(ch)
+                val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                    ?: Intent(context, MainActivity::class.java)
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                val pi = android.app.PendingIntent.getActivity(
+                    context, 7, launch,
+                    android.app.PendingIntent.FLAG_CANCEL_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+                val n = android.app.Notification.Builder(context, "reopen")
+                    .setSmallIcon(R.drawable.ic_arch_logo)
+                    .setContentTitle("ArchLinux")
+                    .setContentText("Root liberado — toque para abrir o terminal")
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .setCategory(android.app.Notification.CATEGORY_STATUS)
+                    .build()
+                nm.notify(REOPEN_NOTIF_ID, n)
+            }
+        } catch (_: Throwable) {
+            Toast.makeText(context, "Reabra o ArchLinux para conectar com root.", Toast.LENGTH_LONG).show()
+        }
+    } else {
+        Toast.makeText(context, "Reabra o ArchLinux para conectar com root.", Toast.LENGTH_LONG).show()
     }
+    try { (context as? android.app.Activity)?.finishAndRemoveTask() } catch (_: Throwable) {}
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(0)
+    }, 350)
+}
+
+private fun openRootManager(context: Context): Boolean {
+    val pm = context.packageManager
+    val known = listOf(
+        "com.rifsxd.ksunext", "me.weishu.kernelsu", "com.rifsxd.ksu",
+        "com.baka.su", "com.bakasu", "com.finasu", "com.fina.su",
+        "com.topjohnwu.magisk", "me.bmax.apatch"
+    )
+    fun launch(intent: Intent?): Boolean {
+        if (intent == null) return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try { context.startActivity(intent); true } catch (_: Throwable) { false }
+    }
+    for (pkg in known) {
+        if (launch(pm.getLaunchIntentForPackage(pkg))) return true
+    }
+    // Package visibility: o manifesto declara <queries> MAIN/LAUNCHER para enxergar gerenciadores alternativos.
+    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val activities = try { pm.queryIntentActivities(launcher, 0) } catch (_: Throwable) { emptyList() }
+    val needles = listOf("kernelsu", "kernel su", "ksu", "finasu", "fina su", "bakasu", "baka su", "magisk", "apatch", "supersu", "root manager")
+    for (ri in activities) {
+        val pkg = ri.activityInfo.packageName
+        val label = try { ri.loadLabel(pm).toString() } catch (_: Throwable) { pkg }
+        if (needles.any { pkg.contains(it, ignoreCase = true) || label.contains(it, ignoreCase = true) }) {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(pkg, ri.activityInfo.name)
+            if (launch(intent)) return true
+        }
+    }
+    return false
 }
 
 @Composable

@@ -15,11 +15,13 @@ assert(scripts.length === 1, "esperado exatamente 1 <script>, tem " + scripts.le
 assert(!/<script\b[^>]*\bsrc\s*=/i.test(html), "script externo (src=) nao permitido");
 assert(!/\b(?:src|href)\s*=\s*["']https?:/i.test(html), "asset externo http nao permitido");
 
-for (const id of ["btn-install", "btn-shell", "inst-badge", "inst-bar", "inst-bar-fill", "inst-msg", "inst-steps", "inst-pct", "inst-sub", "inst-log", "inst-error", "btn-copy-diag"]) {
+for (const id of ["btn-install", "btn-shell", "inst-badge", "inst-bar", "inst-bar-fill", "inst-msg", "inst-steps", "inst-pct", "inst-sub", "inst-log", "inst-error", "btn-copy-diag", "btn-update", "upd-card", "upd-state", "upd-msg", "upd-log"]) {
   assert(html.includes('id="' + id + '"'), "falta id=" + id);
 }
 assert(html.includes("arch-install"), "falta arch-install no HTML");
 assert(html.includes("arch-install.status"), "falta arch-install.status no HTML");
+assert(html.includes("arch-update"), "falta arch-update no HTML");
+assert(html.includes("arch-update.status"), "falta arch-update.status no HTML");
 assert(html.includes("Rodin Linux"), "marca universal ausente");
 assert(/@keyframes shimmer/.test(html) && /prefers-reduced-motion/.test(html), "animações acessíveis ausentes");
 

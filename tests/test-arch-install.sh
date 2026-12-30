@@ -44,6 +44,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 mkdir -p "$C"
+# como root no aparelho, a re-extracao sobrescreve ate /etc/sudoers 440
+chmod -R u+w "$C" 2>/dev/null || true
 cp -a "$FAKE_TEMPLATE/." "$C/"
 X
 cat > "$B/chroot" <<'X'
