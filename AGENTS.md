@@ -150,6 +150,11 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 - Wrapper do Termux: arquivo regular (não symlink), modo `2755`, contém `arch-enter`;
   `~/.hushlogin` existe.
 - sshd do chroot escutando na porta 2222 (ou `arch-sshd status` ok).
+- Portal/autoboot (30/12): `/data/arch/usr/bin/tmux`, `/data/arch/usr/local/sbin/rodin-boot`
+  e `/data/arch/usr/local/bin/rodin-agentes` presentes; com `AUTOBOOT=1`, depois do boot
+  `archctl sessions` mostra a sessão tmux `rodin`; `archctl status --json` traz `edition` e `autoboot`.
+- Edição: `archctl edition status` → `cru` ou `agentic` (padrão `agentic`);
+  perfis `~/.config/rodin/profile-{cru,agentic}.zsh` e 8 skills `rodin-*` instaladas.
 - `getenforce` anotado (Enforcing no rodin; retestar política da versão nova).
 
 ## Erros medidos e a correção (o pacote já aplica)
@@ -184,6 +189,7 @@ do host e quebrou o Android — corrigido com `unmount_chroot_mounts` antes de e
 adb -s $S shell 'su -c "cat /data/local/tmp/arch-install.status; echo; tail -30 /data/local/tmp/arch-install.log 2>/dev/null"'
 adb -s $S shell 'su -c "sh /data/adb/modules/ArchLinux/bin/arch-install status --json"'
 adb -s $S shell 'su -c "sh /data/adb/modules/ArchLinux/bin/archctl doctor; sh /data/adb/modules/ArchLinux/bin/archctl logs | tail -40"'
+adb -s $S shell 'su -c "sh /data/adb/modules/ArchLinux/bin/archctl sessions; sh /data/adb/modules/ArchLinux/bin/archctl orphans; sh /data/adb/modules/ArchLinux/bin/archctl autoboot status; sh /data/adb/modules/ArchLinux/bin/archctl edition status"'
 adb -s $S shell 'su -c "tail -20 /data/adb/ksu/log/sulog-$(date +%F).log 2>/dev/null"'
 adb -s $S shell 'su -c "logcat -d -t 400 | grep -i -E "selinux_android_setcontext|FATAL EXCEPTION|Termux" | tail -30"'
 adb -s $S shell 'su -c "arch-enter -c "id; hostname; zsh --version" 2>&1"'
@@ -200,6 +206,41 @@ O gerenciador compara `versionCode` e oferece atualizar sozinho. Para subir vers
 editar `module/ArchLinux/module.prop` (`version`/`versionCode`), criar release com o zip
 (`scripts/build-release.sh` + `gh release create`), atualizar `update.json` (o script gera)
 e dar push no `main`.
+
+## Portal, sessões, autoboot e edições (30/12/2026)
+
+- **Detalhes completos:** `docs/PORTAL-SESSOES-AGENTIC.md` (issue #14).
+- **App = portal:** cada aba/painel executa `arch-enter -s rodin|rodin-2|...` → `tmux new-session -A`
+  no chroot; Force Stop só faz detach e reabrir reanexa (`rodin` na primeira aba). O app não é dono
+  do PTY nem do boot. Ajustes do app têm **Limpar sessões órfãs** (`archctl orphans --kill`).
+- **Autoboot:** `AUTOBOOT=1` em `module/ArchLinux/config.env`; override em `$MOD/.autoboot` via
+  `archctl autoboot on|off|status` ou switch no card **Portal** da WebUI. `service.sh` espera
+  `sys.boot_completed` e chama `archctl boot` (montagens + `sshd :2222` + `rodin-boot`).
+- **`rodin-boot`** (`/usr/local/sbin/rodin-boot`, zsh): `boot` (padrão), `status`, `restart`,
+  `sessions`, `hooks`; cria sessões em `~/.config/rodin/sessions.conf` (default `rodin`) e roda
+  hooks `/etc/rodin/boot.d/*.sh`; logs em `/var/log/rodin-boot.log` e `log/boot.log`.
+- **Órfãos:** `archctl orphans [--kill]` (lado Android) e `orfas`/`matar-orfas` (zsh) encerram
+  processos do chroot com FD em `/dev/pts/N (deleted)` fora do tmux (caso da #14).
+- **Edições:** `EDITION` em `config.env` (padrão `agentic`), presa em `~/.config/rodin/edition`
+  (preservada em reparos). Troque com `archctl edition cru|agentic` (WebUI/console) ou
+  `arch-install install --edition cru`:
+  - **Cru** (`profile-cru.zsh`): Arch puro, root, prompt `root@Rodin`, aliases mínimos; sem agente
+    (o instalador não baixa OpenCode nessa edição).
+  - **Agentic** (`profile-agentic.zsh`): prompt `Rodin >`, `status`, `fetch`/`rodin-fetch`
+    (fastfetch vendorizado com logo Arch; fallback ASCII), `projetos`/`pj`, `ssh` que aprende
+    contatos + `ssh-contato`/`ssh-chaves` (`~/.config/rodin/ssh/{contatos,fixos,chaves}.tsv`,
+    `~/.ssh/config.d/rodin-contatos`), `agentes`/`rodin-agentes` (CLIs oficiais de IA), `sessoes`,
+    `orfas`, `servicos`, `oc`, `atualizar`, `ajuda`. OpenCode YOLO (`opencode.jsonc`) com
+    `RODIN.md` PT-BR sem cringe (onboarding gradual em `~/.config/rodin/memory/*.md`), 8 skills em
+    `~/.config/opencode/skills/rodin-*` e MCPs `telegram`/`android`/`monitor` **desligados**
+    (`disabled: true`) sem chaves/sessões — ver skill `rodin-mcp`.
+- **Vendor offline** (4 MB em `share/rodin/vendor/overlay`): tmux 3.8_b-1, fastfetch 2.73.1-1,
+  libutempter 1.2.3-1, yyjson 0.13.0-1 (hashes/licenças em `share/rodin/vendor/NOTICE.md`);
+  `adapt vendor`/`arch-enter` copiam para o chroot; `rootfs/sanitize.sh` remove perfil/memória/
+  contatos/chaves antes de gerar rootfs público.
+- **Release:** a release pública `v0.1` ainda é a build anterior a estas mudanças (mesmos hashes de
+  `docs/RELEASE-0.1.md`). Rebuild de APK/zips + upload pendente; código já no branch
+  `feat/rodin-full` (commit `000e1be`). **Não testado no aparelho ainda.**
 
 ## Reboot / boot automático
 
@@ -224,12 +265,16 @@ antes de reiniciar. Depois do boot: `archctl doctor`, `cat /data/adb/modules/Arc
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-config.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-adapt.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-arch-install.sh
+TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-arch-update.sh
+TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-customize.sh
+TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-rodin-portal.sh   # novo: perfis/SSH/skills/boot/edições
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-install.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-preflight.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-verify.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-pc-windows.sh
 TMPDIR=$HOME/.cache/tmp/opencode bash tests/test-sanitize.sh
 TMPDIR=$HOME/.cache/tmp/opencode bun tests/test-webui.js
+# app Kotlin (sem assinar/publicar): JAVA_HOME=.../java-17-openjdk ANDROID_HOME=~/Android/Sdk gradle -p android :app:compileReleaseKotlin --offline
 sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # precisa root (chroot/mknod)
 ```
 
@@ -238,5 +283,6 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 `module/ArchLinux/` (módulo KSU: `arch-install`, `archctl`, `arch-enter`, `arch-sshd`,
 `adapt`, WebUI em `webroot/`, `share/rodin/{profile*.zsh,RODIN.md,opencode.jsonc,skills,memory,sbin/rodin-boot,bin/rodin-agentes,vendor}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
-`scripts/build-release.sh`, `tests/`, `docs/`. Release canônico: `Deivisan/android-temp`
-release único `v0.1` (ZIPs Lite/Full, APK do app, rootfs e APKs do Termux).
+`scripts/build-release.sh`, `tests/`, `docs/` (inclui `docs/PORTAL-SESSOES-AGENTIC.md`). Release
+canônico: `Deivisan/android-temp` release único `v0.1` (ZIPs Lite/Full, APK do app, rootfs e APKs
+do Termux) — a build publicada ainda não inclui portal/autoboot/edições (rebuild pendente).
