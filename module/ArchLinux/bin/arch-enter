@@ -12,7 +12,10 @@ R=${ARCH_ROOT:-/data/arch}
 HOST=${ARCH_HOST_ROOT:-/}
 HOST=${HOST%/}
 MOUNTINFO=${ARCH_MOUNTINFO:-/proc/self/mountinfo}
-MOD=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
+# resolve o proprio caminho (pode ser chamado pelo symlink /data/adb/arch-enter)
+SELF=$0
+[ -L "$SELF" ] && SELF=$(readlink -f "$SELF" 2>/dev/null || echo "$0")
+MOD=$(cd "$(dirname "$SELF")/.." 2>/dev/null && pwd)
 [ -n "$MOD" ] || MOD=/data/adb/modules/ArchLinux
 MARKER=$R/run/.rodin-mounts-ok
 umask 077
@@ -24,6 +27,7 @@ fi
 
 MOUNTS_SNAP=""
 FAILED=0
+info() { printf 'arch-enter: %s\n' "$*" >&2; }
 snapshot_mounts() { MOUNTS_SNAP=$(awk '{print $5}' "$MOUNTINFO" 2>/dev/null); }
 is_mounted() {
   if [ -n "$MOUNTS_SNAP" ]; then
@@ -204,6 +208,31 @@ fi
 
 [ "$1" = --mounts ] && exit 0
 
+# ---------------- opcoes interativas ----------------
+# -s/--session NAME : anexa/cria sessao tmux persistente com esse nome
+# --raw             : shell cru (sem tmux)
+SESS=""
+RAW=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -s|--session) SESS=${2:-}; shift 2 ;;
+    --raw) RAW=1; shift ;;
+    *) break ;;
+  esac
+done
+
+# tmux vendorizado (offline): garante antes de entrar
+ensure_tmux() {
+  [ -x "$R/usr/bin/tmux" ] && return 0
+  V="$MOD/share/rodin/vendor/overlay"
+  [ -d "$V/usr" ] || return 1
+  mkdir -p "$R/usr/bin" "$R/usr/lib" 2>/dev/null
+  cp -a "$V/usr/." "$R/usr/" 2>/dev/null || return 1
+  chmod 755 "$R/usr/bin/tmux" "$R/usr/bin/fastfetch" 2>/dev/null
+  [ -x "$R/usr/bin/tmux" ]
+}
+ensure_tmux || true
+
 # ---------------- pty ----------------
 # O pty do Termux vive em outra instância de devpts. O ruído de ttyname era
 # do gpm.sh chamando tty sem redirecionar stderr; archctl repair aplica a guarda.
@@ -246,6 +275,7 @@ if [ "$1" = "-c" ]; then
     HOME=/root \
     TERM="$TERM" \
     LANG="$LANG" \
+    SHELL=/bin/zsh \
     TMPDIR=/tmp \
     ANDROID_ROOT=/system \
     ANDROID_DATA=/mnt/data-android \
@@ -257,10 +287,30 @@ if [ "$1" = "-c" ]; then
   exit "$rc"
 fi
 
+# Portal: sessao tmux persistente (sobrevive ao Force Stop do app; reabre e reanexa).
+if [ "$RAW" = 0 ] && ensure_tmux; then
+  case "$SESS" in
+    ''|*[!A-Za-z0-9._-]*) SESS=${RODIN_SESSION:-rodin} ;;
+  esac
+  [ -n "$SESS" ] || SESS=rodin
+  _uz chroot "$R" /usr/bin/env -i \
+    HOME=/root \
+    TERM="$TERM" \
+    LANG="$LANG" \
+    SHELL=/bin/zsh \
+    TMPDIR=/tmp \
+    ANDROID_ROOT=/system \
+    ANDROID_DATA=/mnt/data-android \
+    PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/system/bin \
+    /usr/bin/tmux -u new-session -A -s "$SESS" -c /root
+  exit $?
+fi
+
 _uz chroot "$R" /usr/bin/env -i \
   HOME=/root \
   TERM="$TERM" \
   LANG="$LANG" \
+  SHELL=/bin/zsh \
   TMPDIR=/tmp \
   ANDROID_ROOT=/system \
   ANDROID_DATA=/mnt/data-android \

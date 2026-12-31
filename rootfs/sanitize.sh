@@ -8,14 +8,18 @@ R=${ARCH_ROOT:-/data/arch}
 # chaves de host ssh (sao geradas no aparelho no install)
 rm -f "$R"/etc/ssh/ssh_host_* 2>/dev/null
 
-# authorized_keys / known_hosts de root e das homes (mantem o diretorio .ssh)
+# authorized_keys / known_hosts / chaves privadas de root e das homes (mantem o diretorio .ssh)
 for d in "$R/root/.ssh" "$R"/home/*/.ssh; do
   [ -d "$d" ] || continue
   rm -f "$d"/authorized_keys "$d"/authorized_keys2 "$d"/known_hosts "$d"/known_hosts.old 2>/dev/null
+  rm -f "$d"/id_* "$d"/*.pem "$d"/*.key "$d"/config "$d"/config.d/* 2>/dev/null
 done
 
-# historicos das shells
-rm -f "$R"/root/.*history "$R"/home/*/.*history 2>/dev/null
+# perfil/memoria/contatos ssh do Rodin (o adapt reinstala o perfil limpo na instalacao)
+rm -rf "$R"/root/.config/rodin "$R"/home/*/.config/rodin 2>/dev/null
+
+# historicos das shells (inclusive o historico do perfil Rodin)
+rm -f "$R"/root/.*history "$R"/root/.zsh_history_rodin "$R"/home/*/.*history "$R"/home/*/.zsh_history_rodin 2>/dev/null
 
 # config/credenciais/dados do opencode nas homes (mantem ~/.local/bin/OpenCode-Rodin e o symlink)
 rm -rf "$R"/home/*/.local/share/opencode "$R"/home/*/.local/state/opencode "$R"/home/*/.config/opencode "$R"/home/*/.cache/opencode 2>/dev/null

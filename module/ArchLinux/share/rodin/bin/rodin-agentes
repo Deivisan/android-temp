@@ -1,0 +1,134 @@
+#!/bin/sh
+# rodin-agentes — instalador amigável de CLIs oficiais de agentes de IA no chroot Rodin
+# Uso: rodin-agentes [list|instalar <nome>|ajuda]
+# Sem chaves: depois de instalar, configure o provedor dentro de cada CLI.
+AGENTS="opencode claude codex gemini crush aider"
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'aviso: %s\n' "$*" >&2; }
+die()  { printf 'rodin-agentes: %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+status_of() {
+  case "$1" in
+    opencode) [ -x "$HOME/.local/bin/opencode" ] || have opencode ;;
+    claude)   [ -x "$HOME/.local/bin/claude" ] || have claude ;;
+    codex)    [ -x "$HOME/.bun/bin/codex" ] || have codex ;;
+    gemini)   [ -x "$HOME/.bun/bin/gemini" ] || have gemini ;;
+    crush)    [ -x "$HOME/.bun/bin/crush" ] || have crush ;;
+    aider)    [ -x "$HOME/.local/bin/aider" ] || have aider ;;
+    *) return 1 ;;
+  esac
+}
+
+list_agents() {
+  say "◆ Rodin · agentes de IA (CLIs oficiais)"
+  say ""
+  for a in $AGENTS; do
+    if status_of "$a"; then st="instalado"; else st="ausente"; fi
+    case "$a" in
+      opencode) desc="OpenCode Rodin (já incluído no chroot; Rust LTS)" ;;
+      claude)   desc="Claude Code (Anthropic, instalador oficial)" ;;
+      codex)    desc="Codex CLI (OpenAI, pacote @openai/codex)" ;;
+      gemini)   desc="Gemini CLI (Google, @google/gemini-cli)" ;;
+      crush)    desc="Crush (Charm, @charmland/crush)" ;;
+      aider)    desc="Aider (pipx/pip)" ;;
+    esac
+    printf '  %-10s %-10s %s\n' "$a" "[$st]" "$desc"
+  done
+  say ""
+  say "Instalar: rodin-agentes instalar <nome>   (ou rode sem argumentos para escolher)"
+  say "Chaves/provedores: configure dentro de cada CLI (nunca guardamos chave aqui)."
+}
+
+ensure_bun() {
+  if have bun; then return 0; fi
+  if [ -x "$HOME/.bun/bin/bun" ]; then export PATH="$HOME/.bun/bin:$PATH"; return 0; fi
+  say "→ bun não encontrado; instalando Bun (runtime oficial)..."
+  if have pacman && [ "$(id -u)" = 0 ] && pacman -S --noconfirm --needed bun >/dev/null 2>&1; then
+    export PATH="$HOME/.bun/bin:$PATH"; have bun && return 0
+  fi
+  if have curl; then
+    curl -fsSL https://bun.sh/install | bash || return 1
+    export BUN_INSTALL="$HOME/.bun" PATH="$HOME/.bun/bin:$PATH"
+    have bun && return 0
+  fi
+  warn "não consegui instalar o bun (precisa de rede/pacman/curl)"
+  return 1
+}
+
+install_agent() {
+  a=$1
+  case "$a" in
+    opencode)
+      if [ -x "$HOME/.local/bin/opencode" ]; then say "opencode já está em ~/.local/bin/opencode"; return 0; fi
+      have curl || die "curl ausente"
+      say "→ instalando OpenCode (instalador oficial)..."
+      curl -fsSL https://opencode.ai/install | bash
+      ;;
+    claude)
+      if status_of claude; then say "claude já instalado"; return 0; fi
+      have curl || die "curl ausente"
+      say "→ instalando Claude Code (instalador oficial)..."
+      curl -fsSL https://claude.ai/install.sh | bash
+      ;;
+    codex)
+      ensure_bun || die "bun necessário para @openai/codex"
+      say "→ bun add -g @openai/codex"
+      bun add -g @openai/codex
+      ;;
+    gemini)
+      ensure_bun || die "bun necessário para @google/gemini-cli"
+      say "→ bun add -g @google/gemini-cli"
+      bun add -g @google/gemini-cli
+      ;;
+    crush)
+      ensure_bun || die "bun necessário para @charmland/crush"
+      say "→ bun add -g @charmland/crush"
+      bun add -g @charmland/crush
+      ;;
+    aider)
+      if have pipx; then
+        say "→ pipx install aider-chat"; pipx install aider-chat
+      elif have pip3; then
+        say "→ pip3 install --user aider-chat"; pip3 install --user aider-chat
+      else
+        warn "aider precisa de python/pipx — instale: pacman -S --noconfirm python-pipx"
+        return 1
+      fi
+      ;;
+    *)
+      die "agente desconhecido: $a (use: $AGENTS)"
+      ;;
+  esac
+  rc=$?
+  if [ "$rc" = 0 ]; then
+    say "✓ $a instalado. Configure o provedor/autenticação dentro do CLI (sem chave embutida)."
+  else
+    warn "falha ao instalar $a (rc=$rc)"
+  fi
+  return "$rc"
+}
+
+menu() {
+  list_agents
+  printf '\nEscolha o número (vazio para sair): '
+  read -r n || exit 0
+  [ -n "$n" ] || exit 0
+  i=1
+  for a in $AGENTS; do
+    if [ "$i" = "$n" ]; then install_agent "$a"; return $?; fi
+    i=$((i + 1))
+  done
+  warn "opção inválida"
+  return 2
+}
+
+cmd=${1:-menu}
+shift 2>/dev/null || true
+case "$cmd" in
+  list|ls) list_agents ;;
+  install|instalar) [ -n "${1:-}" ] || die "uso: rodin-agentes instalar <nome>"; install_agent "$1" ;;
+  menu) if [ -t 0 ]; then menu; else list_agents; fi ;;
+  help|ajuda|-h|--help) list_agents ;;
+  *) die "uso: rodin-agentes [list|instalar <nome>|menu]" ;;
+esac

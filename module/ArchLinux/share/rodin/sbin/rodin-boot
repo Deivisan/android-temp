@@ -1,0 +1,176 @@
+#!/bin/zsh
+# rodin-boot — boot/serviços mínimos do chroot Rodin (estilo systemd, em zsh)
+# Instalado em /usr/local/sbin/rodin-boot; chamado pelo módulo KernelSU no boot do Android.
+emulate -R zsh
+setopt null_glob
+
+ROOT=/var/log/rodin-boot.log
+RUNDIR=/run/rodin
+HOOKDIR=/etc/rodin/boot.d
+EDFILE=/root/.config/rodin/edition
+SESSFILE=/root/.config/rodin/sessions.conf
+SESS_MAIN=${RODIN_SESSION:-rodin}
+
+_log() {
+  local ts
+  ts=$(date '+%F %T' 2>/dev/null || date)
+  print -r -- "[$ts] $*"
+  print -r -- "[$ts] $*" >> "$ROOT" 2>/dev/null
+}
+
+_dir_init() {
+  mkdir -p "$RUNDIR" "$HOOKDIR" /var/log /run/sshd 2>/dev/null
+  chmod 700 /run/sshd 2>/dev/null
+  touch "$ROOT" 2>/dev/null
+}
+
+_instance() {
+  local b=""
+  [[ -r /proc/sys/kernel/random/boot_id ]] && b=$(< /proc/sys/kernel/random/boot_id)
+  if [[ -f "$RUNDIR/boot_id" && -n $b && "$(< $RUNDIR/boot_id)" != "$b" ]]; then
+    rm -f "$RUNDIR/.boot-ok" 2>/dev/null
+  fi
+  [[ -n $b ]] && print -r -- "$b" > "$RUNDIR/boot_id" 2>/dev/null
+  return 0
+}
+
+_edition() {
+  local e="agentic"
+  [[ -r $EDFILE ]] && e=$(< "$EDFILE")
+  e=${e//[[:space:]]/}
+  [[ $e == cru ]] || e=agentic
+  print -r -- "$e"
+}
+
+_has_session() {
+  command tmux has-session -t "=$1" 2>/dev/null
+}
+
+_ensure_session() {
+  local name=$1
+  [[ -n $name ]] || return 0
+  if ! (( $+commands[tmux] )); then
+    _log "tmux ausente no chroot — sessão '$name' não criada"
+    return 1
+  fi
+  if _has_session "$name"; then
+    _log "sessão '$name' já ativa"
+    return 0
+  fi
+  if command tmux new-session -d -s "$name" -c /root -x 120 -y 40 2>/dev/null; then
+    _log "sessão '$name' criada (persistente, portal tmux)"
+    return 0
+  fi
+  _log "falha ao criar sessão '$name'"
+  return 1
+}
+
+_sessions_conf() {
+  local n
+  print -r -- "$SESS_MAIN"
+  [[ -r $SESSFILE ]] || return 0
+  while IFS= read -r n || [[ -n $n ]]; do
+    n=${n%%#*}
+    n=${n//[[:space:]]/}
+    [[ -n $n ]] && print -r -- "$n"
+  done < "$SESSFILE"
+}
+
+_run_hooks() {
+  local h
+  local -a hooks
+  hooks=("$HOOKDIR"/*.sh(N))
+  if (( ${#hooks} == 0 )); then
+    _log "sem hooks em $HOOKDIR"
+    return 0
+  fi
+  for h in "${hooks[@]}"; do
+    [[ -f $h ]] || continue
+    _log "hook: ${h:t}"
+    RODIN_BOOT=1 RODIN_EDITION=$(_edition) /bin/sh "$h" >> "$ROOT" 2>&1 || _log "hook falhou: ${h:t} (rc=$?)"
+  done
+}
+
+cmd_boot() {
+  _dir_init
+  _instance
+  _log "=== rodin-boot iniciado · edição $(_edition) · $(uname -m) · kernel $(uname -r) ==="
+  local n
+  for n in $(_sessions_conf | awk '!seen[$0]++'); do
+    _ensure_session "$n"
+  done
+  _run_hooks
+  {
+    print -r -- "boot=$(< /proc/sys/kernel/random/boot_id 2>/dev/null)"
+    print -r -- "time=$(date '+%F %T' 2>/dev/null)"
+    print -r -- "edition=$(_edition)"
+  } > "$RUNDIR/.boot-ok" 2>/dev/null
+  _log "=== rodin-boot concluído ==="
+  _status_short
+}
+
+_status_short() {
+  local sess
+  sess=$(command tmux ls 2>/dev/null | sed 's/:.*//' | paste -sd, - 2>/dev/null)
+  print -r -- "sessões tmux: ${sess:-nenhuma}"
+  if [[ -f /run/sshd.pid ]] && kill -0 "$(< /run/sshd.pid)" 2>/dev/null; then
+    print -r -- "sshd: ativo (pid $(< /run/sshd.pid))"
+  else
+    print -r -- "sshd: parado"
+  fi
+}
+
+cmd_status() {
+  local ed sess h
+  ed=$(_edition)
+  print -r -- "Rodin · $(hostname 2>/dev/null || echo Rodin) · $(uname -m) · kernel $(uname -r)"
+  [[ -r /etc/os-release ]] && { local pn; pn=$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' /etc/os-release | head -1); print -r -- "  distribuição : ${pn:-Arch Linux ARM}"; }
+  print -r -- "  edição       : $ed"
+  if [[ -f /run/.rodin-mounts-ok ]]; then print -r -- "  montagens    : ok (marker presente)"; else print -r -- "  montagens    : marker ausente"; fi
+  if [[ -f "$RUNDIR/.boot-ok" ]]; then
+    print -r -- "  boot         : $(tr '\n' ' ' < "$RUNDIR/.boot-ok" 2>/dev/null)"
+  else
+    print -r -- "  boot         : não executado neste boot"
+  fi
+  if (( $+commands[tmux] )); then
+    sess=$(command tmux ls 2>/dev/null | paste -sd'; ' - 2>/dev/null)
+    print -r -- "  sessões tmux  : ${sess:-nenhuma}"
+  else
+    print -r -- "  sessões tmux  : tmux ausente"
+  fi
+  if [[ -f /run/sshd.pid ]] && kill -0 "$(< /run/sshd.pid)" 2>/dev/null; then
+    print -r -- "  sshd         : ativo (pid $(< /run/sshd.pid)) · porta 2222"
+  else
+    print -r -- "  sshd         : parado"
+  fi
+  h=("$HOOKDIR"/*.sh(N))
+  print -r -- "  hooks        : ${#h} em $HOOKDIR"
+  print -r -- "  uptime       : $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s"
+  print -r -- "  memória      : $(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t)printf "%d/%d MB", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)"
+  print -r -- "  disco /      : $(df -h / 2>/dev/null | awk 'NR==2{print $3"/"$2" ("$5")"}')"
+}
+
+cmd_restart() {
+  cmd_boot
+}
+
+cmd_help() {
+  cat <<'HELP'
+rodin-boot — boot/serviços do chroot Rodin (zsh)
+  rodin-boot [boot]      cria sessões tmux e roda hooks de /etc/rodin/boot.d/*.sh
+  rodin-boot status      estado do boot, sessões, sshd, hooks, memória e disco
+  rodin-boot restart     reexecuta boot/hooks (idempotente)
+  rodin-boot sessions    lista sessões tmux
+  rodin-boot hooks       lista hooks
+HELP
+}
+
+case "${1:-boot}" in
+  boot)     cmd_boot ;;
+  status)   cmd_status ;;
+  restart)  cmd_restart ;;
+  sessions) command tmux ls 2>/dev/null || print -r -- 'Nenhuma sessão tmux ativa.' ;;
+  hooks)    for h in "$HOOKDIR"/*.sh(N); do print -r -- "$h"; done ;;
+  -h|--help|help) cmd_help ;;
+  *) print -r -- "rodin-boot: comando desconhecido: $1" >&2; cmd_help >&2; exit 2 ;;
+esac

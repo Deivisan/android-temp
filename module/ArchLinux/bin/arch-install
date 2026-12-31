@@ -3,7 +3,7 @@
 #
 #   arch-install status [--json]
 #   arch-install install [--source auto|release|official|local PATH] [--force]
-#                        [--module-from DIR] [--pubkey FILE]
+#                        [--module-from DIR] [--pubkey FILE] [--edition cru|agentic]
 #   arch-install termux [--apk FILE]
 #   arch-install key add FILE
 #   arch-install uninstall
@@ -166,7 +166,7 @@ download_verified() {
   [ "$_got" = "$3" ] || { warn "sha256 nao confere"; return 1; }
 }
 cmd_install() {
-  _src=auto; _local=""; _force=0; _module_from=""; _pubkey=""
+  _src=auto; _local=""; _force=0; _module_from=""; _pubkey=""; _edition=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --source)
@@ -177,9 +177,11 @@ cmd_install() {
       --force)   _force=1; shift ;;
       --module-from) _module_from=$2; shift 2 ;;
       --pubkey)  _pubkey=$2; shift 2 ;;
+      --edition) _edition=$2; shift 2 ;;
       *) printf 'arch-install: opcao desconhecida: %s\n' "$1" >&2; exit 2 ;;
     esac
   done
+  case "$_edition" in ''|cru|agentic) ;; *) die "edicao invalida: $_edition (use cru ou agentic)" ;; esac
 
   acquire_lock || exit 3
   trap 'release_lock' 0
@@ -264,8 +266,12 @@ cmd_install() {
   if [ "$_src" != local ]; then rm -f "$_tar" 2>/dev/null; fi
   [ -d "$R/usr" ] || die "extracao nao produziu $R/usr"
 
-  write_status adapt 80 "adapt (pacotes, ssh, usuario, OpenCode)"
-  ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$CONFIG" sh "$MODDIR/bin/adapt" all || die "adapt falhou"
+  write_status adapt 80 "adapt (pacotes, ssh, usuario, perfil, OpenCode)"
+  if [ -n "$_edition" ]; then
+    ADAPT_EDITION="$_edition" ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$CONFIG" sh "$MODDIR/bin/adapt" all || die "adapt falhou"
+  else
+    ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$CONFIG" sh "$MODDIR/bin/adapt" all || die "adapt falhou"
+  fi
 
   # symlink /data/adb/arch-enter sempre (usado pelo wrapper do Termux) — cobre o fluxo WebUI/ksud
   if [ -x "$TARGET/bin/arch-enter" ]; then
@@ -299,8 +305,9 @@ cmd_install() {
 
   write_status repair 94 "repair (montes/politica/webui)"
   sh "$MODDIR/bin/archctl" repair || die "archctl repair falhou"
-  write_status sshd 97 "subindo sshd"
+  write_status sshd 97 "subindo sshd e sessao persistente"
   sh "$MODDIR/bin/arch-sshd" start || die "arch-sshd nao subiu"
+  sh "$MODDIR/bin/archctl" boot >/dev/null 2>&1 || warn "archctl boot retornou erro (sshd subiu; rode archctl repair)"
 
   if [ "${AUTO_TERMINAL:-1}" = 1 ] && [ -n "${TERMINAL_PACKAGE:-}" ]; then
     write_status terminal 98 "instalando app ArchLinux"
@@ -493,7 +500,7 @@ case "$_cmd" in
     cat <<EOF
 arch-install — instalador do chroot Arch Linux ARM (rodin)
   arch-install status [--json]
-  arch-install install [--source auto|release|official|local PATH] [--force] [--module-from DIR] [--pubkey FILE]
+  arch-install install [--source auto|release|official|local PATH] [--force] [--module-from DIR] [--pubkey FILE] [--edition cru|agentic]
   arch-install termux [--apk FILE]
   arch-install terminal [--apk FILE]
   arch-install key add FILE

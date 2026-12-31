@@ -203,10 +203,20 @@ e dar push no `main`.
 
 ## Reboot / boot automático
 
-O módulo `ArchLinux` tem `post-fs-data.sh` (monta a política de mounts/sepolicy e sobe o
-sshd no boot) e `service.sh`. Só é preciso **um reboot** para validar o boot automático —
-peça OK ao dono do aparelho antes de reiniciar. Depois do boot:
-`archctl doctor`, `cat /data/adb/modules/ArchLinux/log/boot.log`, `arch-sshd status`.
+O módulo `ArchLinux` tem `post-fs-data.sh` (mounts/sepolicy e auto-cura do webroot) e
+`service.sh`. Depois de `sys.boot_completed`, com `AUTOBOOT=1` (padrão), o `service.sh`
+chama `archctl boot`: montagens + `sshd :2222` + `/usr/local/sbin/rodin-boot` (zsh), que
+cria as sessões `tmux` persistentes e roda hooks `/etc/rodin/boot.d/*.sh`. Autoboot
+desligado: `archctl autoboot off` (arquivo `.autoboot`) ou switch na WebUI. O app ArchLinux é
+**só portal**: cada aba/painel roda `arch-enter -s rodin|rodin-2|...` e anexa ao tmux;
+Force Stop do app desconecta (detach) sem matar o chroot. Órfãos de PTY morto:
+`archctl orphans --kill` (lado Android) ou `orfas`/`matar-orfas` (zsh). Edições:
+`archctl edition cru|agentic` (ou `arch-install install --edition cru`). Detalhes em
+`docs/PORTAL-SESSOES-AGENTIC.md`.
+
+Só é preciso **um reboot** para validar o boot automático — peça OK ao dono do aparelho
+antes de reiniciar. Depois do boot: `archctl doctor`, `cat /data/adb/modules/ArchLinux/log/boot.log`,
+`arch-sshd status`, `archctl sessions`.
 
 ## Testes offline do repo (PC, sem aparelho)
 
@@ -226,7 +236,7 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 ## Estrutura
 
 `module/ArchLinux/` (módulo KSU: `arch-install`, `archctl`, `arch-enter`, `arch-sshd`,
-`adapt`, WebUI em `webroot/`, `share/rodin/{profile.zsh,RODIN.md,opencode.jsonc}`),
+`adapt`, WebUI em `webroot/`, `share/rodin/{profile*.zsh,RODIN.md,opencode.jsonc,skills,memory,sbin/rodin-boot,bin/rodin-agentes,vendor}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
 `scripts/build-release.sh`, `tests/`, `docs/`. Release canônico: `Deivisan/android-temp`
 release único `v0.1` (ZIPs Lite/Full, APK do app, rootfs e APKs do Termux).

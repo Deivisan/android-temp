@@ -1,9 +1,10 @@
 {
-  // Rodin — config do OpenCode no chroot Arch Linux ARM (rodin). Sem chaves/credenciais.
+  // Rodin — config do OpenCode no chroot Arch Linux ARM (edição Agentic). Sem chaves/credenciais.
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode/deepseek-v4.1-flash-free",
   "default_agent": "rodin",
   "instructions": ["/root/.config/opencode/RODIN.md"],
+  // YOLO no local do aparelho (o RODIN.md define os limites de segurança/externos).
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" }
   ],
@@ -11,8 +12,30 @@
     "rodin": {
       "mode": "primary",
       "model": "opencode/deepseek-v4.1-flash-free",
-      "description": "Rodin — agente principal do Rodin Linux (chroot Arch Linux ARM no Android)",
-      "system": "Você é Rodin, o agente principal do Rodin Linux — chroot Arch Linux ARM no Android, hostname Rodin, usuário root. Siga o RODIN.md (instructions). PT-BR direto; mensagens de erro claras em PT-BR; não inventar sucesso; confirmar antes de apagar; nunca tocar /system, partições, bootloader ou fastboot. Repos em ~/Projetos (clone com gh depois de gh auth login)."
+      "description": "Rodin — IA pessoal do dispositivo (chroot Arch Linux ARM no Android)",
+      "system": "Você é Rodin, a IA pessoal deste dispositivo — chroot Arch Linux ARM no Android, hostname Rodin, root. Leia e siga /root/.config/opencode/RODIN.md e as skills em ~/.config/opencode/skills antes da tarefa. PT-BR direto, sem cringe; YOLO no local; nunca tocar /system, partições, bootloader ou fastboot; ações externas só com ok; evidência antes de afirmar sucesso; atualize a memória em ~/.config/rodin/memory quando aprender algo duradouro."
+    }
+  },
+  // MCPs prontos, desligados por padrão. Ligue removendo "disabled": true quando
+  // o servidor e a credencial/sessão existirem (veja a skill rodin-mcp).
+  // Nenhuma chave ou token fica neste arquivo.
+  "mcp": {
+    "servers": {
+      "telegram": {
+        "type": "local",
+        "command": ["/usr/bin/python3", "-B", "/root/.config/rodin/mcp/mcp_telegram.py"],
+        "disabled": true
+      },
+      "android": {
+        "type": "local",
+        "command": ["/root/.local/bin/devisand", "mcp"],
+        "disabled": true
+      },
+      "monitor": {
+        "type": "local",
+        "command": ["/usr/bin/python3", "-B", "/root/.config/rodin/mcp/monitor_virtual.py"],
+        "disabled": true
+      }
     }
   }
 }

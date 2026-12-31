@@ -36,6 +36,8 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
     var focusedSessionId by mutableStateOf<String?>(null)
     val sessionMap = mutableStateMapOf<String, TerminalSession>()
     val statuses = mutableStateMapOf<String, SessionStatus>()
+    private val sessionNames = mutableMapOf<String, String>()
+    private var sessionSeq = 0
 
     init {
         settings.applyScheme()
@@ -56,11 +58,14 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
         "ANDROID_DATA=/data"
     )
 
-    private fun buildSession(id: String): TerminalSession {
+    // Portal: cada aba/painel anexa a uma sessao tmux persistente do chroot
+    // (rodin, rodin-2, ...). O processo vive no tmux (root/boot), nao no app:
+    // Force Stop ou fechar o app so desconecta o cliente; reabrir reanexa.
+    private fun buildSession(id: String, name: String): TerminalSession {
         val session = TerminalSession(
             "/system/bin/su",
             "/",
-            arrayOf("/system/bin/su", "-c", "exec /data/adb/arch-enter"),
+            arrayOf("/system/bin/su", "-c", "exec /data/adb/arch-enter -s $name"),
             terminalEnv(),
             2400,
             AppTerminalSessionClient(appContext, this, id)
@@ -71,7 +76,10 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
 
     private fun newSessionId(): String {
         val id = UUID.randomUUID().toString()
-        sessionMap[id] = buildSession(id)
+        sessionSeq += 1
+        val name = if (sessionSeq == 1) "rodin" else "rodin-$sessionSeq"
+        sessionNames[id] = name
+        sessionMap[id] = buildSession(id, name)
         statuses[id] = SessionStatus(true)
         return id
     }
@@ -133,6 +141,7 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
         sessionMap[sessionId]?.finishIfRunning()
         sessionMap.remove(sessionId)
         statuses.remove(sessionId)
+        sessionNames.remove(sessionId)
         if (focusedSessionId == sessionId) focusedSessionId = null
         if (!removeTab) return
         val index = tabs.indexOfFirst { containsSession(it.root, sessionId) }
@@ -155,7 +164,8 @@ class SessionManager(context: Context, private val settings: SettingsStore) {
         val old = sessionMap[sessionId]
         if (old != null && old.isRunning) old.finishIfRunning()
         try {
-            sessionMap[sessionId] = buildSession(sessionId)
+            val name = sessionNames[sessionId] ?: "rodin"
+            sessionMap[sessionId] = buildSession(sessionId, name)
             statuses[sessionId] = SessionStatus(true)
             focusedSessionId = sessionId
         } catch (t: Throwable) {

@@ -11,6 +11,10 @@ touch "$R/etc/ssh/ssh_host_ed25519_key" "$R/etc/ssh/ssh_host_ed25519_key.pub" "$
 echo key > "$R/root/.ssh/authorized_keys"
 echo key > "$R/home/deivi/.ssh/authorized_keys"
 echo host > "$R/home/deivi/.ssh/known_hosts"
+echo priv > "$R/root/.ssh/id_ed25519"
+mkdir -p "$R/root/.config/rodin/memory" "$R/root/.config/rodin/ssh"
+echo 'meu nome: X' > "$R/root/.config/rodin/memory/USER.md"
+echo 'pc|root|1.2.3.4|22||' > "$R/root/.config/rodin/ssh/contatos.tsv"
 echo hist > "$R/root/.bash_history"
 echo hist > "$R/home/deivi/.zsh_history"
 echo cred > "$R/home/deivi/.local/share/opencode/auth.json"
@@ -34,6 +38,8 @@ ARCH_ROOT=$R sh rootfs/sanitize.sh
 [ ! -e "$R/root/.ssh/authorized_keys" ]
 [ ! -e "$R/home/deivi/.ssh/authorized_keys" ]
 [ ! -e "$R/home/deivi/.ssh/known_hosts" ]
+[ ! -e "$R/root/.ssh/id_ed25519" ]
+[ ! -e "$R/root/.config/rodin" ]
 [ ! -e "$R/root/.bash_history" ]
 [ ! -e "$R/home/deivi/.zsh_history" ]
 [ ! -e "$R/home/deivi/.local/share/opencode" ]

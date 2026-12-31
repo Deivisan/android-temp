@@ -5,13 +5,23 @@ Módulo KernelSU Next + instaladores de PC para deixar um aparelho Android arm64
 instalado, sem tocar em partição de sistema, boot ou bootloader. Testado no POCO X7 Pro
 (`rodin`, Android 17); o perfil e a WebUI são universais.
 
-**O que vem no chroot:** root (único usuário, sem senha), hostname **Rodin**, zsh do
-DevSan-Zsh (prompt `Rodin >`, aliases `atualizar`, `projetos`/`pj`, `oc`, `ssh`,
-`c`, `ff`, `s`, `ll`), `eza bat fd fzf zoxide ripgrep`, git/gh/curl/openssh, **OpenCode
-Rodin** (Rust LTS) em `~/.local/bin/opencode` com `opencode.jsonc` (agente **Rodin**
-principal, modelo free `opencode/deepseek-v4.1-flash-free`, prompt `RODIN.md`) e a pasta
-`~/Projetos` (vazia: clone com `gh` depois de `gh auth login`). Nenhuma chave ou
+**O que vem no chroot:** root (único usuário, sem senha), hostname **Rodin**, zsh com
+perfil próprio (prompt `Rodin >`, atalhos `status`, `fetch`, `projetos`/`pj`, `oc`, `ssh`,
+`ssh-contato`, `ssh-chaves`, `agentes`, `sessoes`, `orfas`/`matar-orfas`, `servicos`,
+`atualizar`, `c`, `ff`, `s`, `ll`), `tmux`/`fastfetch` vendorizados, `eza bat fd fzf zoxide
+ripgrep`, git/gh/curl/openssh, **OpenCode Rodin** (Rust LTS) em `~/.local/bin/opencode`
+com `opencode.jsonc` (agente **Rodin** YOLO, modelo free `opencode/deepseek-v4.1-flash-free`,
+prompt `RODIN.md`, skills em `~/.config/opencode/skills/`, MCPs prontos e desligados) e a
+pasta `~/Projetos` (vazia: clone com `gh` depois de `gh auth login`). Nenhuma chave ou
 credencial vem embutida.
+
+**Portal + duas edições:** o app ArchLinux é só um **portal** para sessões `tmux`
+persistentes iniciadas pelo KernelSU no boot (`AUTOBOOT=1`, `rodin-boot` em zsh + hooks
+`/etc/rodin/boot.d`). Fechar/forçar parada do app não derruba os processos; ao reabrir,
+reanexa. `archctl autoboot on|off`, `archctl orphans --kill`, `archctl sessions`. Edição
+padrão **Agentic** (zsh + OpenCode + skills + memória/onboarding + `agentes`); edição
+**Cru** é só o Arch puro com root (`archctl edition cru|agentic`, ou
+`arch-install install --edition cru`). Detalhes em [`docs/PORTAL-SESSOES-AGENTIC.md`](docs/PORTAL-SESSOES-AGENTIC.md).
 
 ## Requisitos
 

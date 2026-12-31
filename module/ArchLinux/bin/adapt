@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # adapt — fixes idempotentes do chroot Arch Linux ARM (rodin)
 #
-# Uso: adapt [files|user|profile|ssh|packages|opencode|all]   (default: all)
+# Uso: adapt [files|user|profile|ssh|packages|vendor|opencode|all]   (default: all)
 # Env: ARCH_ROOT (/data/arch), ARCH_HOST_ROOT (/), ADAPT_CONFIG ($MODDIR/config.env)
 #
 # files    : resolv.conf (arquivo regular), hosts, localtime, gpm/zprofile, pacman.conf
@@ -25,6 +25,18 @@ umask 022
   elif [ -f "$CONFIG" ]; then
     . "$CONFIG" || exit 1
   fi
+
+# Edição: cru (Arch puro, root) ou agentic (IA pessoal). ADAPT_EDITION manda; se não,
+# preserva a escolha salva; se ainda não há, usa EDITION do config.env (padrão agentic).
+EDITION_SEL="${ADAPT_EDITION:-}"
+if [ -z "$EDITION_SEL" ] && [ -f "$R/root/.config/rodin/edition" ]; then
+  EDITION_SEL=$(tr -d '[:space:]' < "$R/root/.config/rodin/edition" 2>/dev/null)
+fi
+if [ -z "$EDITION_SEL" ]; then EDITION_SEL="${EDITION:-agentic}"; fi
+case "$EDITION_SEL" in
+  cru|agentic) ;;
+  *) EDITION_SEL=agentic ;;
+esac
 
 ok()   { printf '  [ ok    ] %s\n' "$*"; }
 info() { printf '  [ info  ] %s\n' "$*"; }
@@ -279,25 +291,96 @@ do_user() {
   return $rc
 }
 
+do_vendor() {
+  rc=0
+  V="$MOD/share/rodin/vendor/overlay"
+  if [ ! -d "$V/usr" ]; then
+    warn "vendor ausente ($V) — tmux/fastfetch serao pulados"
+    return 0
+  fi
+  if [ -x "$R/usr/bin/tmux" ] && [ -x "$R/usr/bin/fastfetch" ] \
+     && [ -e "$R/usr/lib/libutempter.so.0" ] && [ -e "$R/usr/lib/libyyjson.so.0" ]; then
+    ok "vendor tmux/fastfetch ja presentes"
+    return 0
+  fi
+  mkdir -p "$R/usr/bin" "$R/usr/lib" "$R/usr/share" 2>/dev/null
+  if cp -a "$V/usr/." "$R/usr/" 2>/dev/null; then
+    chmod 755 "$R/usr/bin/tmux" "$R/usr/bin/fastfetch" "$R/usr/lib/utempter"/* 2>/dev/null
+    ok "vendor tmux/fastfetch instalados (offline)"
+  else
+    fail "nao consegui copiar tmux/fastfetch vendorizados"; rc=1
+  fi
+  return $rc
+}
+
 do_profile() {
   rc=0
   SHARE="$MOD/share/rodin"
+  do_vendor || rc=1
   # Remove perfis antigos (legado) e instala o perfil Rodin atual.
   _legacy=$(printf 'dev''san')
   [ -d "$R/root/.config/$_legacy" ] && rm -rf -- "$R/root/.config/$_legacy" 2>/dev/null
-  mkdir -p "$R/root/.config/rodin" "$R/root/.config/opencode" 2>/dev/null
-  P=$R/root/.config/rodin/profile.zsh
-  if [ ! -f "$SHARE/profile.zsh" ]; then
-    fail "share/rodin/profile.zsh ausente em $SHARE"; rc=1
-  elif cmp -s "$SHARE/profile.zsh" "$P" 2>/dev/null; then
-    ok "profile zsh Rodin atualizado"
-  elif cp "$SHARE/profile.zsh" "$P" 2>/dev/null; then
-    ok "profile zsh Rodin instalado"
+  mkdir -p "$R/root/.config/rodin" "$R/root/.config/opencode/skills" \
+           "$R/root/.config/rodin/memory" "$R/root/.config/rodin/mcp" \
+           "$R/usr/local/sbin" "$R/usr/local/bin" 2>/dev/null
+  # Perfis zsh: dispatcher + cru + agentic
+  for f in profile.zsh profile-cru.zsh profile-agentic.zsh; do
+    if [ ! -f "$SHARE/$f" ]; then
+      fail "share/rodin/$f ausente em $SHARE"; rc=1
+    elif cmp -s "$SHARE/$f" "$R/root/.config/rodin/$f" 2>/dev/null; then
+      ok "perfil $f atualizado"
+    elif cp "$SHARE/$f" "$R/root/.config/rodin/$f" 2>/dev/null; then
+      ok "perfil $f instalado"
+    else
+      fail "nao consegui instalar $f"; rc=1
+    fi
+  done
+  # Edição salva (preserva escolha do usuário em reparos; ADAPT_EDITION sobrescreve)
+  if [ -n "${ADAPT_EDITION:-}" ] || [ ! -f "$R/root/.config/rodin/edition" ]; then
+    printf '%s\n' "$EDITION_SEL" > "$R/root/.config/rodin/edition" 2>/dev/null \
+      && ok "edição: $EDITION_SEL" || { fail "nao consegui gravar a edição"; rc=1; }
   else
-    fail "nao consegui instalar o profile zsh"; rc=1
+    ok "edição preservada: $(tr -d '[:space:]' < "$R/root/.config/rodin/edition" 2>/dev/null)"
   fi
+  # Scripts do chroot (boot em zsh + instalador de agentes)
+  if [ -f "$SHARE/sbin/rodin-boot" ]; then
+    cmp -s "$SHARE/sbin/rodin-boot" "$R/usr/local/sbin/rodin-boot" 2>/dev/null \
+      || cp "$SHARE/sbin/rodin-boot" "$R/usr/local/sbin/rodin-boot" 2>/dev/null
+    chmod 755 "$R/usr/local/sbin/rodin-boot" 2>/dev/null && ok "rodin-boot (boot/serviços em zsh)" || { fail "nao instalei rodin-boot"; rc=1; }
+  else
+    fail "share/rodin/sbin/rodin-boot ausente"; rc=1
+  fi
+  if [ -f "$SHARE/bin/rodin-agentes" ]; then
+    cmp -s "$SHARE/bin/rodin-agentes" "$R/usr/local/bin/rodin-agentes" 2>/dev/null \
+      || cp "$SHARE/bin/rodin-agentes" "$R/usr/local/bin/rodin-agentes" 2>/dev/null
+    chmod 755 "$R/usr/local/bin/rodin-agentes" 2>/dev/null && ok "rodin-agentes (CLIs de IA)" || { fail "nao instalei rodin-agentes"; rc=1; }
+  else
+    fail "share/rodin/bin/rodin-agentes ausente"; rc=1
+  fi
+  # Skills catalogadas em ~/.config/opencode/skills
+  if [ -d "$SHARE/skills" ]; then
+    for _sd in "$SHARE/skills"/*; do
+      [ -d "$_sd" ] || continue
+      _name=${_sd##*/}
+      mkdir -p "$R/root/.config/opencode/skills/$_name" 2>/dev/null
+      cp -a "$_sd/." "$R/root/.config/opencode/skills/$_name/" 2>/dev/null && ok "skill $_name" || { warn "nao copiei a skill $_name"; }
+    done
+  else
+    warn "share/rodin/skills ausente"
+  fi
+  # Memória: templates só quando ainda não existem (nunca sobrescreve dados do usuário)
+  if [ -d "$SHARE/memory" ]; then
+    for _mf in "$SHARE/memory"/*.md; do
+      [ -f "$_mf" ] || continue
+      _mn=${_mf##*/}
+      if [ ! -e "$R/root/.config/rodin/memory/$_mn" ]; then
+        cp "$_mf" "$R/root/.config/rodin/memory/$_mn" 2>/dev/null && ok "memória: $_mn criado" || warn "nao criei $_mn"
+      fi
+    done
+  fi
+  [ -f "$SHARE/mcp/README.md" ] && cp "$SHARE/mcp/README.md" "$R/root/.config/rodin/mcp/README.md" 2>/dev/null
+  # ~/.zshrc carrega o perfil Rodin (uma única entrada)
   Z=$R/root/.zshrc
-  # Mantem uma unica entrada do perfil Rodin, removendo fontes antigas.
   if [ -f "$Z" ]; then
     _tmp="$Z.adapt.$$"
     grep -vE "($_legacy|rodin)/.*profile\.zsh|^#[[:space:]]*(.*$_legacy|Rodin .*perfil zsh)" "$Z" > "$_tmp" 2>/dev/null || :
@@ -316,9 +399,12 @@ do_profile() {
     fail "nao instalei RODIN.md em ~/.config/opencode"; rc=1
   fi
   if [ -f "$SHARE/opencode.jsonc" ] && cp "$SHARE/opencode.jsonc" "$R/root/.config/opencode/opencode.jsonc" 2>/dev/null; then
-    ok "opencode.jsonc (agente rodin)"
+    ok "opencode.jsonc (agente rodin YOLO + MCPs prontos)"
   else
     fail "nao instalei opencode.jsonc em ~/.config/opencode"; rc=1
+  fi
+  if [ -f "$SHARE/VERSION" ]; then
+    cp "$SHARE/VERSION" "$R/root/.config/rodin/.profile-version" 2>/dev/null
   fi
   return $rc
 }
@@ -356,6 +442,10 @@ do_opencode() {
   BIN="$R/root/.local/bin/OpenCode-Rodin"
   if [ -x "$BIN" ] && [ -L "$R/root/.local/bin/opencode" ]; then
     ok "OpenCode-Rodin ja instalado"
+    return 0
+  fi
+  if [ "$EDITION_SEL" = cru ]; then
+    ok "edição cru: OpenCode nao instalado (sem agente)"
     return 0
   fi
   [ -f "$CONFIG" ] || { fail "config ausente ($CONFIG)"; return 1; }
@@ -397,16 +487,18 @@ case "$cmd" in
   profile)  do_profile || rc=1 ;;
   ssh)      do_ssh || rc=1 ;;
   opencode) do_opencode || rc=1 ;;
+  vendor)   do_vendor || rc=1 ;;
   all)
     do_files || rc=1
     do_packages || rc=1
+    do_vendor || rc=1
     do_user || rc=1
     do_profile || rc=1
     do_ssh || rc=1
     do_opencode || rc=1
     ;;
   *)
-    echo "uso: adapt [files|user|profile|ssh|packages|opencode|all]" >&2
+    echo "uso: adapt [files|user|profile|ssh|packages|vendor|opencode|all]" >&2
     exit 2
     ;;
 esac

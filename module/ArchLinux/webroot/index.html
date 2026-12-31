@@ -208,6 +208,23 @@
     <div class="cell"><span class="k">bateria</span><b id="m-bat">—</b></div>
   </section>
 
+  <section class="card" id="portal-card">
+    <div class="card-head">
+      <span class="dot" id="portal-dot"></span>
+      <span class="name">Portal · sessões</span>
+      <span class="state" id="portal-state">—</span>
+    </div>
+    <div class="inst-msg" id="portal-msg">O app ArchLinux é só um portal: as sessões tmux vivem no chroot e continuam depois de fechar o app.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--dim)">
+      <input type="checkbox" id="chk-autoboot"> Iniciar o Arch no boot (autoboot via KernelSU)
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-sessions">Sessões</button>
+      <button id="btn-orphans">Limpar órfãs</button>
+      <button id="btn-edition">Edição: —</button>
+    </div>
+  </section>
+
   <section class="card" id="upd-card">
     <div class="card-head">
       <span class="dot" id="upd-dot"></span>
@@ -290,6 +307,9 @@
     $('#m-mounts').textContent = s.mounts_ok + '/' + s.mounts_total;
     $('#m-sessions').textContent = s.sessions;
     $('#hero-dot').className = $('#hero-dot').className; // noop
+    var abEl = $('#chk-autoboot'); if (abEl) abEl.checked = !!s.autoboot;
+    var pState = $('#portal-state'); if (pState) pState.textContent = (s.edition || '?') + ' · ' + (s.sessions || 0) + ' tmux';
+    var edBtn = $('#btn-edition'); if (edBtn) edBtn.textContent = 'Edição: ' + (s.edition === 'cru' ? 'Cru' : 'Agentic');
   }
   async function refresh() {
     var btn = $('#btn-refresh'); btn.classList.add('spin');
@@ -341,6 +361,20 @@
     runCmd('for f in ' + MOD + '/log/install.log ' + MOD + '/log/repair.log; do if [ -f "$f" ]; then echo "== ${f##*/} =="; tail -80 "$f"; fi; done; sh ' + BIN + ' logs 40', 'Instalação · Reparo · Boot');
   });
   $('#btn-refresh').addEventListener('click', function () { refresh(); recursos(); });
+  function portalCmd(cmd, label) { return runCmd(cmd, label).then(function () { return refresh(); }); }
+  var chkAb = $('#chk-autoboot');
+  if (chkAb) chkAb.addEventListener('change', function () {
+    portalCmd('sh ' + BIN + ' autoboot ' + (chkAb.checked ? 'on' : 'off'), 'autoboot ' + (chkAb.checked ? 'on' : 'off'));
+  });
+  var btnS = $('#btn-sessions');
+  if (btnS) btnS.addEventListener('click', function () { runCmd('sh ' + BIN + ' sessions', 'Sessões tmux'); });
+  var btnO = $('#btn-orphans');
+  if (btnO) btnO.addEventListener('click', function () { portalCmd('sh ' + BIN + ' orphans --kill', 'Limpar órfãs'); });
+  var btnE = $('#btn-edition');
+  if (btnE) btnE.addEventListener('click', function () {
+    var next = (chrootStatus.edition === 'cru') ? 'agentic' : 'cru';
+    portalCmd('sh ' + BIN + ' edition ' + next, 'Edição ' + next);
+  });
   $('#btn-run').addEventListener('click', async function () {
     var input = $('#cmd'); var cmd = input.value.trim(); if (!cmd) return;
     input.value = '';

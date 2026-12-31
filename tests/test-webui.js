@@ -30,11 +30,12 @@ assert(m, "script inline nao encontrado");
 try { new Function(m[1]); }
 catch (e) { console.error("FAIL: JS inline invalido:", e.message); process.exit(1); }
 
-// service.sh: guarda de chroot ausente antes de repair e do arch-sshd
+// service.sh: guarda de chroot ausente antes de repair e do autoboot (archctl boot)
 const gi = svc.indexOf("/data/arch/usr");
 assert(gi >= 0, "service.sh sem guarda de /data/arch/usr");
 assert(gi < svc.indexOf("repair --boot"), "guarda deve vir antes do archctl repair --boot");
-assert(gi < svc.indexOf("arch-sshd"), "guarda deve vir antes do arch-sshd");
+assert(gi < svc.indexOf("archctl\" boot"), "guarda deve vir antes do archctl boot");
+assert(svc.includes("autoboot"), "service.sh sem autoboot");
 
 // Executa a ponte callback como no gerenciador. Não pode disparar o mesmo comando duas vezes.
 const handlers = {}, nodes = {}, calls = [];

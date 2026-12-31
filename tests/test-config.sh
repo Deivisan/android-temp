@@ -17,4 +17,7 @@ case "$OPENCODE_URL" in *opencode-rodin-v2.5.1-rodin.4-linux-arm64.tar.gz) ;; *)
 [ "$OPENCODE_SHA256" = "92a903da7fcaeaafabe680716d35b776640926320b898a0dbd7086a56786afef" ]
 grep -q '^version=0.1$' module/ArchLinux/module.prop
 grep -q '^versionCode=1$' module/ArchLinux/module.prop
+[ "${AUTOBOOT:-}" = 1 ]
+case "${EDITION:-}" in cru|agentic) ;; *) echo 'EDITION invalida'; exit 1 ;; esac
+[ -n "${RODIN_SESSION:-}" ]
 echo "PASS: config.env e module.prop 0.1"

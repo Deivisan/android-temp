@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.roundToInt
 
 private val SheetBg = Color(0xFF111A25)
@@ -51,6 +53,7 @@ private val SheetBad = Color(0xFFFF6B6B)
 fun SettingsSheet(settings: SettingsStore, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var fontError by remember { mutableStateOf<String?>(null) }
+    var orphanMsg by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         if (settings.importFont(context, uri)) {
@@ -119,13 +122,44 @@ fun SettingsSheet(settings: SettingsStore, onDismiss: () -> Unit) {
             }
 
             Spacer(Modifier.height(18.dp))
+            SectionLabel("Portal · sessões")
+            Text(
+                "O app é só um portal: as abas anexam a sessões tmux persistentes do chroot (rodin, rodin-2…), iniciadas pelo KernelSU no boot. Fechar ou forçar parada do app não derruba os processos; ao reabrir, ele reanexa. Sessões antigas com PTY morto podem ser encerradas aqui.",
+                color = SheetDim, fontSize = 11.5.sp, lineHeight = 17.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = {
+                orphanMsg = "limpando…"
+                Thread {
+                    val msg = try {
+                        val p = ProcessBuilder(
+                            "/system/bin/su", "-c",
+                            "sh /data/adb/modules/ArchLinux/bin/archctl orphans --kill"
+                        ).redirectErrorStream(true).start()
+                        val out = p.inputStream.bufferedReader().use { it.readText() }.trim()
+                        p.waitFor()
+                        out.ifBlank { "ok" }.takeLast(400)
+                    } catch (t: Throwable) {
+                        "erro: ${t.message ?: t.javaClass.simpleName}"
+                    }
+                    Handler(Looper.getMainLooper()).post { orphanMsg = msg }
+                }.start()
+            }) {
+                Text("Limpar sessões órfãs")
+            }
+            orphanMsg?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, color = SheetDim, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+
+            Spacer(Modifier.height(18.dp))
             SectionLabel("Dicas")
             Text(
-                "Toque no terminal para focar e digitar. Use ◫ para dividir ou fechar painel, + para nova aba, ⌨ para controlar o teclado e ⚙ para estes ajustes. A sessão usa root pelo KernelSU e entra direto no ArchLinux com o prompt Rodin >.",
+                "Toque no terminal para focar e digitar. Use ◫ para dividir ou fechar painel, + para nova aba, ⌨ para controlar o teclado e ⚙ para estes ajustes. As sessões usam root pelo KernelSU e entram no ArchLinux com o prompt Rodin >; desanexar sem matar: Ctrl-b d.",
                 color = SheetDim, fontSize = 11.5.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(14.dp))
-            Text("ArchLinux 0.1 · terminal Rodin", color = Color(0xFF5F7389), fontSize = 10.5.sp)
+            Text("ArchLinux 0.1 · portal Rodin", color = Color(0xFF5F7389), fontSize = 10.5.sp)
         }
     }
 }

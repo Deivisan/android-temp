@@ -9,18 +9,18 @@ Módulo KernelSU (Next) que mantém o chroot `/data/arch` funcional em Android a
 | Momento | Ação |
 |---|---|
 | `post-fs-data.sh` | cria os diretórios do chroot, reaplica a política SELinux e auto-cura o `webroot` (dono/perm/contexto) |
-| `service.sh` | `repair` completo (montes + tty + arquivos + webroot) e registra no `log/boot.log` |
+| `service.sh` | `repair` completo (montes + tty + arquivos + webroot) e, com `AUTOBOOT=1`, chama `archctl boot` depois do boot completar (sshd + tmux + `rodin-boot`) |
 | botão **Ação** | `doctor` + `repair` + `test` |
-| WebUI | painel de saúde, montagens, ações e shell root |
+| WebUI | painel de saúde, montagens, ações, shell root e card Portal (autoboot, sessões, órfãos, edição Cru/Agentic) |
+| boot do chroot | `rodin-boot` (zsh em `/usr/local/sbin/rodin-boot`): cria sessões tmux persistentes e roda hooks `/etc/rodin/boot.d/*.sh` |
 
 ### Custo de energia
 
-**Nenhum daemon residente.** São dois scripts de vida curta no boot
-(~1 s no total, medido) e nada mais: nenhum processo fica rodando, nenhum
-wake-lock, nenhuma thread. A WebUI só executa comandos quando você toca em
-algo — e pausa o refresh quando a página está em segundo plano.
-Abrir o Termux entra no Arch sob demanda (`su -c arch-enter`), sem serviço
-de fundo.
+Além dos scripts de vida curta do módulo no boot, o autoboot sobe o `sshd` do chroot
+e um servidor `tmux` com sessões persistentes (sem wake-lock, sem thread de polling).
+O app ArchLinux é só portal: fechar ou forçar parada não derruba o tmux; reabrir
+reanexa. Com `archctl autoboot off` (ou `.autoboot` = 0) nada inicia no boot e o portal
+cria a sessão sob demanda. A WebUI pausa o refresh em segundo plano.
 
 ### WebUI em branco — causa e correção
 
@@ -98,10 +98,16 @@ arch-enter --mounts       # valida sem abrir o shell
 archctl ttyfix            # guarda do gpm.sh/zprofile
 archctl files             # DNS/hosts/TZ/perms
 archctl webui             # perms/contexto do webroot
-archctl sessions          # processos dentro do chroot
+archctl sessions          # sessões tmux + processos dentro do chroot
+archctl orphans [--kill]  # lista/encerra processos com PTY morto (issue #14)
+archctl boot              # montagens + sshd + rodin-boot (tmux/hooks)
+archctl autoboot on|off|status
+archctl edition cru|agentic|status
 archctl test              # teste funcional de entrada
 archctl logs [N]          # últimas linhas dos logs
-archctl enter             # entra no chroot
+archctl enter             # entra no chroot (anexa à sessão tmux 'rodin')
+arch-enter -s nome        # anexa/cria sessão tmux persistente
+arch-enter --raw          # shell cru sem tmux
 ```
 
 Saída padrão do `repair`/`doctor`:

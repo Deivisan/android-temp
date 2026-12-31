@@ -62,20 +62,48 @@ printf 'legacy\n' > "$R/root/.config/$OLD/legacy/profile.zsh"
 printf '# perfil legado\n[[ -f /root/.config/%s/legacy/profile.zsh ]] && source /root/.config/%s/legacy/profile.zsh\n' "$OLD" "$OLD" >> "$R/root/.zshrc"
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
 [ -f "$R/root/.config/rodin/profile.zsh" ]
-! grep -qi "$OLD" "$R/root/.zshrc"
-! grep -qE '^alias (node|npm|npx)=' "$R/root/.config/rodin/profile.zsh"
-grep -q 'alias b=' "$R/root/.config/rodin/profile.zsh"
+[ -f "$R/root/.config/rodin/profile-cru.zsh" ]
+[ -f "$R/root/.config/rodin/profile-agentic.zsh" ]
+! grep -rqi "$OLD" "$R/root/.zshrc" "$R/root/.config/rodin" 2>/dev/null
+! grep -qE '^alias (node|npm|npx)=' "$R/root/.config/rodin/profile-agentic.zsh"
+grep -q 'alias b=' "$R/root/.config/rodin/profile-agentic.zsh"
 [ ! -e "$R/root/.config/$OLD" ]
 grep -q '.config/rodin/profile.zsh' "$R/root/.zshrc"
 grep -qF '# Rodin — perfil zsh (chroot)' "$R/root/.zshrc"
 ! grep -q 'perfil legado' "$R/root/.zshrc"
-grep -qF 'PROMPT=' "$R/root/.config/rodin/profile.zsh"
-grep -qF "Rodin > " "$R/root/.config/rodin/profile.zsh"
+grep -qF 'PROMPT=' "$R/root/.config/rodin/profile-agentic.zsh"
+grep -qF "Rodin > " "$R/root/.config/rodin/profile-agentic.zsh"
+grep -qF 'PROMPT=' "$R/root/.config/rodin/profile-cru.zsh"
+[ "$(cat "$R/root/.config/rodin/edition")" = agentic ]
 grep -qF '"default_agent": "rodin"' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF '"rodin": {' "$R/root/.config/opencode/opencode.jsonc"
 grep -qF 'deepseek-v4.1-flash-free' "$R/root/.config/opencode/opencode.jsonc"
+grep -qF '"disabled": true' "$R/root/.config/opencode/opencode.jsonc"
+! grep -qE 'sk-|AIza|vck_' "$R/root/.config/opencode/opencode.jsonc"
 [ -f "$R/root/.config/opencode/RODIN.md" ]
-grep -qF 'Host: **Rodin**' "$R/root/.config/opencode/RODIN.md"
+grep -qF 'IA pessoal' "$R/root/.config/opencode/RODIN.md"
+grep -qF 'rodin-boot' "$R/root/.config/opencode/RODIN.md"
+grep -qi 'onboarding' "$R/root/.config/opencode/RODIN.md"
+[ -x "$R/usr/local/sbin/rodin-boot" ]
+[ -x "$R/usr/local/bin/rodin-agentes" ]
+[ -x "$R/usr/bin/tmux" ] && [ -x "$R/usr/bin/fastfetch" ]
+[ -e "$R/usr/lib/libutempter.so.0" ] && [ -e "$R/usr/lib/libyyjson.so.0" ]
+[ -f "$R/root/.config/opencode/skills/rodin-sessoes/SKILL.md" ]
+[ -f "$R/root/.config/opencode/skills/rodin-mcp/SKILL.md" ]
+[ -f "$R/root/.config/rodin/memory/USER.md" ]
+[ -f "$R/root/.config/rodin/mcp/README.md" ]
+# memoria do usuario nunca e sobrescrita pelo adapt
+printf 'meu nome: Teste\n' > "$R/root/.config/rodin/memory/USER.md"
+# troca de edicao explicita (cru) + preserva memoria
+ADAPT_EDITION=cru ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile >/dev/null
+[ "$(cat "$R/root/.config/rodin/edition")" = cru ]
+grep -q 'meu nome: Teste' "$R/root/.config/rodin/memory/USER.md"
+# reparo sem ADAPT_EDITION preserva a edicao escolhida
+ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile >/dev/null
+[ "$(cat "$R/root/.config/rodin/edition")" = cru ]
+# volta pro agentic para os testes seguintes
+ADAPT_EDITION=agentic ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile >/dev/null
+[ "$(cat "$R/root/.config/rodin/edition")" = agentic ]
 # idempotente (nao duplica o source no .zshrc)
 ARCH_ROOT=$R sh module/ArchLinux/bin/adapt profile
 [ "$(grep -c '.config/rodin/profile.zsh' "$R/root/.zshrc")" = 1 ]

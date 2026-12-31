@@ -344,9 +344,14 @@ heal_webroot() {
 
 sync_profile() {
   [ -d "$R/usr" ] && [ -f "$MOD/bin/adapt" ] || return 0
+  _want=$(tr -d '[:space:]' < "$MOD/share/rodin/VERSION" 2>/dev/null)
+  _have=$(tr -d '[:space:]' < "$R/root/.config/rodin/.profile-version" 2>/dev/null)
   if [ "$(cat "$R/etc/hostname" 2>/dev/null)" = "Rodin" ] \
     && grep -q '.config/rodin/profile.zsh' "$R/root/.zshrc" 2>/dev/null \
-    && [ -f "$R/root/.config/opencode/RODIN.md" ]; then
+    && [ -f "$R/root/.config/opencode/RODIN.md" ] \
+    && [ -f "$R/root/.config/rodin/profile-agentic.zsh" ] \
+    && [ -x "$R/usr/local/sbin/rodin-boot" ] \
+    && [ -n "$_want" ] && [ "$_want" = "$_have" ]; then
     return 0
   fi
   sec_begin "perfil Rodin"
@@ -389,6 +394,126 @@ session_pids() {
 
 pty_count() { ls "$R/dev/pts" 2>/dev/null | grep -Ec '^[0-9]+$'; }
 
+tmux_ls() {
+  [ -x "$R/usr/bin/tmux" ] || return 1
+  chroot "$R" /usr/bin/env -i HOME=/root TERM=dumb PATH=/usr/bin:/usr/sbin:/bin:/sbin \
+    /usr/bin/tmux list-sessions 2>/dev/null
+}
+tmux_count() {
+  _o=$(tmux_ls 2>/dev/null || true)
+  if [ -n "$_o" ]; then printf '%s\n' "$_o" | grep -c .; else echo 0; fi
+}
+
+autoboot_status() {
+  _v=""
+  if [ -f "$MOD/.autoboot" ]; then
+    _v=$(tr -d '[:space:]' < "$MOD/.autoboot" 2>/dev/null)
+  elif [ -f "$MOD/config.env" ]; then
+    _v=$(sed -n 's/^AUTOBOOT=//p' "$MOD/config.env" 2>/dev/null | tail -1 | tr -d '[:space:]')
+  fi
+  case "$_v" in 0|off|false) echo off; return 1 ;; *) echo on; return 0 ;; esac
+}
+
+edition_current() {
+  _e=""
+  if [ -f "$R/root/.config/rodin/edition" ]; then
+    _e=$(tr -d '[:space:]' < "$R/root/.config/rodin/edition" 2>/dev/null)
+  elif [ -f "$MOD/config.env" ]; then
+    _e=$(sed -n 's/^EDITION=//p' "$MOD/config.env" 2>/dev/null | tail -1 | tr -d '[:space:]')
+  fi
+  case "$_e" in cru|agentic) printf '%s\n' "$_e" ;; *) echo agentic ;; esac
+}
+
+orphan_pids() {
+  for _pid in $(session_pids); do
+    [ -r "/proc/$_pid/cmdline" ] || continue
+    _cmd=$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)
+    case "$_cmd" in *tmux*) continue ;; esac
+    _del=0
+    for _fd in /proc/$_pid/fd/*; do
+      [ -L "$_fd" ] || continue
+      _lnk=$(readlink "$_fd" 2>/dev/null) || continue
+      case "$_lnk" in /dev/pts/*"(deleted)"*) _del=1; break ;; esac
+    done
+    [ "$_del" = 1 ] && printf '%s %s\n' "$_pid" "$(printf '%s' "$_cmd" | cut -c1-80)"
+  done
+}
+
+do_autoboot() {
+  case "${1:-status}" in
+    on)  printf '1\n' > "$MOD/.autoboot" 2>/dev/null && ok "autoboot ligado (boot do Android inicia Arch)" || { fail "nao gravei .autoboot"; return 1; } ;;
+    off) printf '0\n' > "$MOD/.autoboot" 2>/dev/null && ok "autoboot desligado (nada inicia no boot ate abrir o portal)" || { fail "nao gravei .autoboot"; return 1; } ;;
+    status|'') echo "autoboot: $(autoboot_status)" ;;
+    *) echo "uso: archctl autoboot on|off|status" >&2; return 2 ;;
+  esac
+}
+
+do_edition() {
+  _arg=${1:-status}
+  case "$_arg" in
+    status|'') echo "edição: $(edition_current)"; return 0 ;;
+    cru|agentic) ;;
+    *) echo "uso: archctl edition cru|agentic|status" >&2; return 2 ;;
+  esac
+  [ -d "$R/usr" ] || { fail "chroot ausente em $R"; return 1; }
+  mkdir -p "$R/root/.config/rodin" 2>/dev/null
+  printf '%s\n' "$_arg" > "$R/root/.config/rodin/edition" 2>/dev/null || { fail "nao gravei a edicao"; return 1; }
+  ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$MOD/config.env" ADAPT_EDITION="$_arg" \
+    sh "$MOD/bin/adapt" profile >/dev/null 2>&1 || { warn "adapt profile retornou erro"; }
+  if [ "$_arg" = agentic ] && [ ! -x "$R/root/.local/bin/opencode" ]; then
+    ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$MOD/config.env" ADAPT_EDITION=agentic \
+      sh "$MOD/bin/adapt" opencode >/dev/null 2>&1 || true
+  fi
+  ok "edição: $_arg (novos shells ja usam; sessoes tmux abertas: abra uma nova aba)"
+}
+
+do_orphans() {
+  _list=$(orphan_pids)
+  if [ -z "$_list" ]; then
+    echo "Nenhuma sessão órfã (PTY morto)."
+    return 0
+  fi
+  echo "Sessões órfãs (PTY morto):"
+  printf '%s\n' "$_list" | sed 's/^/  /'
+  if [ "${1:-}" = --kill ]; then
+    _pids=$(printf '%s\n' "$_list" | awk '{print $1}')
+    for _p in $_pids; do kill -TERM "$_p" 2>/dev/null; done
+    sleep 0.3
+    for _p in $_pids; do kill -0 "$_p" 2>/dev/null && kill -KILL "$_p" 2>/dev/null; done
+    ok "órfãs encerradas: $(printf '%s\n' "$_pids" | grep -c .)"
+  fi
+  return 0
+}
+
+do_boot() {
+  T0=$(now_ms)
+  line "boot do Arch (autoboot $(autoboot_status))"
+  if [ ! -d "$R/usr" ]; then fail "chroot ausente em $R"; summary; return 1; fi
+  if [ ! -x "$R/usr/bin/tmux" ] && [ -f "$MOD/bin/adapt" ]; then
+    ARCH_ROOT="$R" ARCH_HOST_ROOT="$HOST" ADAPT_CONFIG="$MOD/config.env" sh "$MOD/bin/adapt" vendor >/dev/null 2>&1 || warn "vendor tmux falhou"
+  fi
+  if sh "$MOD/bin/arch-enter" --mounts >/dev/null 2>&1; then
+    ok "montagens prontas"
+  else
+    fail "montagens falharam"; summary; return 1
+  fi
+  if [ -x "$MOD/bin/arch-sshd" ]; then
+    if sh "$MOD/bin/arch-sshd" start >/dev/null 2>&1; then ok "sshd ativo :2222"; else warn "sshd nao subiu"; fi
+  fi
+  if [ -x "$R/usr/local/sbin/rodin-boot" ]; then
+    _out=$(sh "$MOD/bin/arch-enter" -c '/usr/local/sbin/rodin-boot boot' 2>&1)
+    _rc=$?
+    if [ "$_rc" = 0 ]; then
+      ok "rodin-boot ok ($(printf '%s\n' "$_out" | sed -n 's/^sessões tmux: //p' | tail -1))"
+    else
+      warn "rodin-boot rc=$_rc: $(printf '%s' "$_out" | tail -2 | tr '\n' ' ')"
+    fi
+  else
+    warn "rodin-boot ausente (rode archctl repair)"
+  fi
+  summary
+}
+
 module_version() { sed -n 's/^version=//p' "$MOD/module.prop" 2>/dev/null | head -1; }
 distro_name() {
   d=$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' "$R/etc/os-release" 2>/dev/null | head -1)
@@ -413,8 +538,11 @@ do_status() {
   done < "$TMPF"
   n_tot=$(mount_policy | wc -l | tr -d ' ')
   n_ok=$(mount_policy | while IFS='=' read -r k pt; do is_mounted "$pt" && echo x; done | wc -l | tr -d ' ')
-  echo "resumo    : $n_ok/$n_tot montados · $(session_pids | wc -l | tr -d ' ') sessoes no chroot"
+  echo "edição    : $(edition_current) · autoboot $(autoboot_status)"
+  echo "resumo    : $n_ok/$n_tot montados · $(tmux_count) sessao(oes) tmux · $(session_pids | wc -l | tr -d ' ') processos no chroot"
   echo "pty       : $(pty_count) no(s) em $R/dev/pts (os ptys do Termux ficam na instancia dele)"
+  tlist=$(tmux_ls 2>/dev/null || true)
+  [ -n "$tlist" ] && { echo "tmux      :"; printf '%s\n' "$tlist" | sed 's/^/  /'; }
   pids=$(session_pids)
   if [ -n "$pids" ]; then
     echo "sessoes   :"
@@ -438,9 +566,12 @@ do_status_json() {
   js=${js%,}
   printf '{"ok":true,"chroot":%s,"distro":"%s","version":"%s","enabled":%s,' \
     "$(b2j $chroot)" "$(distro_name)" "$(module_version)" "$(b2j $enabled)"
+  _ab=false; [ "$(autoboot_status 2>/dev/null)" = on ] && _ab=true
   printf '"selinux":"%s","arch":"%s","kernel":"%s","pty_nodes":%s,"sessions":%s,' \
     "$(getenforce 2>/dev/null)" "$(uname -m)" "$(uname -r | cut -c1-32)" \
-    "$(pty_count)" "$(session_pids | wc -l | tr -d ' ')"
+    "$(pty_count)" "$(tmux_count)"
+  printf '"procs":%s,"edition":"%s","autoboot":%s,' \
+    "$(session_pids | wc -l | tr -d ' ')" "$(edition_current)" "$_ab"
   printf '"mounts_ok":%s,"mounts_total":%s,"mounts":{%s}}\n' "$n_ok" "$n_tot" "$js"
 }
 
@@ -578,10 +709,18 @@ case "$1" in
   files)  do_files ;;
   webui)  heal_webroot ;;
   sessions)
+    _t=$(tmux_ls 2>/dev/null || true)
+    if [ -n "$_t" ]; then echo "== tmux =="; printf '%s\n' "$_t"; else echo "tmux: nenhuma sessao"; fi
+    echo "== processos no chroot =="
     for pid in $(session_pids); do
       echo "$pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-70)"
     done
     ;;
+  boot) do_boot ;;
+  autoboot) do_autoboot "$2" ;;
+  edition) do_edition "$2" ;;
+  orphans) do_orphans "$2" ;;
+  kill-orphans|limpar-orfas) do_orphans --kill ;;
   test)
     do_test
     ;;
@@ -599,7 +738,11 @@ archctl — chroot Arch Linux ARM (rodin)
   ttyfix            guarda do gpm.sh / zprofile
   files             DNS / hosts / timezone / perms
   webui             permissoes e contexto do webroot
-  sessions          processos dentro do chroot
+  sessions          sessoes tmux + processos dentro do chroot
+  orphans [--kill]  lista/encerra processos com PTY morto (orfaos)
+  boot              sobe montagens + sshd + rodin-boot (tmux/hooks)
+  autoboot [on|off] liga/desliga o boot automatico pelo KernelSU
+  edition [cru|agentic] troca a edicao do perfil (cru/agentic)
   test              teste funcional de entrada
   logs [N]          ultimas N linhas dos logs (padrao 40)
   enter             entra no chroot
