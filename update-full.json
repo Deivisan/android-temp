@@ -1,7 +1,7 @@
 {
-  "version": "0.1",
-  "versionCode": 1,
-  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v0.1/ArchLinux-Full-v0.1.zip",
-  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v0.1",
-  "sha256": "20ee1714de07e909c82f191c87b155656911c60a6715ad51204bbe2911ab0347"
+  "version": "0.2",
+  "versionCode": 2,
+  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v0.2/ArchLinux-Full-v0.2.zip",
+  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v0.2",
+  "sha256": "1aac7ab0787fc5524a093b1cebce50d9e31ff6382c488e7df1a1994c597567ec"
 }
