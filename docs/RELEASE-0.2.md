@@ -2,6 +2,8 @@
 
 Arch Linux ARM em chroot no Android com root — módulo KernelSU + app portal.
 
+> Changelog no Telegram: https://telegra.ph/ArchLinux-02--changelog-12-31
+
 ## Novidades
 
 - **App portal:** sessões vivem em `tmux` no chroot e sobrevivem ao Force Stop; ao abrir, o app reanexa.
