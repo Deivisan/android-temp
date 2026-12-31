@@ -21,7 +21,7 @@ persistentes iniciadas pelo KernelSU no boot (`AUTOBOOT=1`, `rodin-boot` em zsh 
 reanexa. `archctl autoboot on|off`, `archctl orphans --kill`, `archctl sessions`. Edição
 padrão **Agentic** (zsh + OpenCode + skills + memória/onboarding + `agentes`); edição
 **Cru** é só o Arch puro com root (`archctl edition cru|agentic`, ou
-`arch-install install --edition cru`). Detalhes em [`docs/PORTAL-SESSOES-AGENTIC.md`](docs/PORTAL-SESSOES-AGENTIC.md).
+`arch-install install --edition cru`). Detalhes em [`docs/PORTAL-SESSOES-AGENTIC.md`](docs/PORTAL-SESSOES-AGENTIC.md) e no resumo didático 0.1 → 0.2 em [`docs/NOVIDADES-0.2.md`](docs/NOVIDADES-0.2.md).
 
 ## Requisitos
 
