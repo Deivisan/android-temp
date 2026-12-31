@@ -1,7 +1,7 @@
 {
-  "version": "0.1",
-  "versionCode": 1,
-  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v0.1/ArchLinux-Lite-v0.1.zip",
-  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v0.1",
-  "sha256": "47e6f69e0b2685b4dd035afdbe53ce6cb9739b5252518f2ee29fec705e135bae"
+  "version": "0.2",
+  "versionCode": 2,
+  "zipUrl": "https://github.com/Deivisan/android-temp/releases/download/v0.2/ArchLinux-Lite-v0.2.zip",
+  "changelog": "https://github.com/Deivisan/android-temp/releases/tag/v0.2",
+  "sha256": "30c442415ccd483c865290e80b1582a748cc5d135b194b7d92b627cb0f8fd070"
 }

@@ -61,20 +61,20 @@ adb shell 'su -c id'                       # precisa conter uid=0
 
 # 2) baixa o zip do módulo do release (a menos que já exista em out/)
 mkdir -p out
-curl -fsSL -o out/ArchLinux-Lite-v0.1.zip \
-  https://github.com/Deivisan/android-temp/releases/download/v0.1/ArchLinux-Lite-v0.1.zip
+curl -fsSL -o out/ArchLinux-Lite-v0.2.zip \
+  https://github.com/Deivisan/android-temp/releases/download/v0.2/ArchLinux-Lite-v0.2.zip
 
 # 3) instala TUDO pelo PC (Linux; no Windows use install.bat/install.ps1)
 #    instala/atualiza APKs se faltarem (baixa do release), instala o módulo via
 #    ksud module install (ou copia module/ArchLinux), extrai o rootfs, adapta, sobe sshd,
 #    aplica o wrapper do Termux e instala a chave SSH do PC
-bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-Lite-v0.1.zip
+bash pc/install.sh --serial 5T5LX8MJAMKZMZE6 --module-zip out/ArchLinux-Lite-v0.2.zip
 
 # 4) verifica critérios de aceite (exit 0 = tudo verde)
 bash pc/verify.sh --serial 5T5LX8MJAMKZMZE6
 ```
 
-Se `out/ArchLinux-Lite-v0.1.zip` não existir e o `--module-zip` for omitido, o
+Se `out/ArchLinux-Lite-v0.2.zip` não existir e o `--module-zip` for omitido, o
 `install.sh` copia `module/ArchLinux` direto (via `arch-install --module-from`), que
 também deixa o módulo ativo sem reboot. Os APKs ausentes são baixados do release
 automaticamente (URLs em `module/ArchLinux/config.env`).
@@ -96,8 +96,8 @@ O `install.sh` termina imprimindo `ssh -p 2222 -i ~/.ssh/rodin_arch root@<IP>`.
 ```sh
 S=5T5LX8MJAMKZMZE6
 # 0) módulo KernelSU (sideload do zip; também pode ser feito em KernelSU → Módulos → Instalar de um arquivo)
-adb -s $S push out/ArchLinux-Lite-v0.1.zip /data/local/tmp/
-adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-Lite-v0.1.zip'"
+adb -s $S push out/ArchLinux-Lite-v0.2.zip /data/local/tmp/
+adb -s $S shell "su -c 'K=/data/adb/ksud; [ -x \$K ] || K=/data/adb/ksu/bin/ksud; \$K module install /data/local/tmp/ArchLinux-Lite-v0.2.zip'"
 adb -s $S shell 'su -c "ls -l /data/adb/modules/ArchLinux/bin/arch-install"'
 
 # 1) rootfs + adapt + sshd (baixa 955 MB do release NO APARELHO e confere sha256)
@@ -238,9 +238,7 @@ e dar push no `main`.
   libutempter 1.2.3-1, yyjson 0.13.0-1 (hashes/licenças em `share/rodin/vendor/NOTICE.md`);
   `adapt vendor`/`arch-enter` copiam para o chroot; `rootfs/sanitize.sh` remove perfil/memória/
   contatos/chaves antes de gerar rootfs público.
-- **Release:** a release pública `v0.1` ainda é a build anterior a estas mudanças (mesmos hashes de
-  `docs/RELEASE-0.1.md`). Rebuild de APK/zips + upload pendente; código já no branch
-  `feat/rodin-full` (commit `000e1be`). **Não testado no aparelho ainda.**
+- **Release:** `v0.2` (app 0.2/versionCode 2, módulo 0.2-lite/full versionCode 2, hashes em `docs/RELEASE-0.2.md`, `update.json`/`update-full.json` no main). Código no branch `feat/rodin-full`. **Não testado no aparelho ainda** (issue #14 aberta).
 
 ## Reboot / boot automático
 
@@ -284,5 +282,4 @@ sudo -n env TMPDIR=$HOME/.cache/tmp/opencode bash tests/archlinux-mounts.sh   # 
 `adapt`, WebUI em `webroot/`, `share/rodin/{profile*.zsh,RODIN.md,opencode.jsonc,skills,memory,sbin/rodin-boot,bin/rodin-agentes,vendor}`),
 `pc/` (instaladores Linux/Windows + `verify.sh`), `rootfs/` (sanitize/build),
 `scripts/build-release.sh`, `tests/`, `docs/` (inclui `docs/PORTAL-SESSOES-AGENTIC.md`). Release
-canônico: `Deivisan/android-temp` release único `v0.1` (ZIPs Lite/Full, APK do app, rootfs e APKs
-do Termux) — a build publicada ainda não inclui portal/autoboot/edições (rebuild pendente).
+canônico: `Deivisan/android-temp` release único `v0.2` (ZIPs Lite/Full, APK 0.2, rootfs no v0.2 e APKs do Termux; hashes em `docs/RELEASE-0.2.md`).

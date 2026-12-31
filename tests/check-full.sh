@@ -5,7 +5,7 @@ zip_list() { # lista arquivos do zip com Info-ZIP unzip -Z1 ou fallback unzip -l
   if unzip -Z1 "$1" >/dev/null 2>&1; then unzip -Z1 "$1"; else unzip -l "$1" | awk '$1 ~ /^[0-9]+$/ && NF>=4 {print $4}'; fi
 }
 zip=${1:?ZIP Full}
-VER=${3:-0.1}
+VER=${3:-$(sed -n 's/^version=//p' module/ArchLinux/module.prop | head -1)}
 source module/ArchLinux/config.env
 unzip -tq "$zip"
 prop=$(unzip -p "$zip" module.prop)

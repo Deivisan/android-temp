@@ -18,15 +18,18 @@ sed -i -e "s|^RELEASE_TAG=.*|RELEASE_TAG=$TAG|" \
   -e "s|^TERMINAL_VERSIONCODE=.*|TERMINAL_VERSIONCODE=$VCODE|" \
   -e "s|^TERMINAL_APK_URL=.*|TERMINAL_APK_URL=https://github.com/Deivisan/android-temp/releases/download/$TAG/ArchLinux-app-v$VER.apk|" \
   -e "s|^TERMINAL_APK_SHA256=.*|TERMINAL_APK_SHA256=$APKSHA|" \
-  -e "s|releases/download/v[^/]*/|releases/download/$TAG/|g" module/ArchLinux/config.env
+  -e "s|https://github.com/Deivisan/android-temp/releases/download/v[^/]*/|https://github.com/Deivisan/android-temp/releases/download/$TAG/|g" module/ArchLinux/config.env
 
 bash scripts/build-full.sh
+. module/ArchLinux/config.env
 LITE="out/ArchLinux-Lite-$TAG.zip"
 FULL="out/ArchLinux-Full-$TAG.zip"
 LSHA=$(sha256sum "$LITE" | awk '{print $1}')
 FSHA=$(sha256sum "$FULL" | awk '{print $1}')
 ROOTFS_FILE="out/$(basename "$(sed -n 's|^ROOTFS_URL=||p' module/ArchLinux/config.env)")"
-sha256sum "$APK" "$LITE" "$FULL" "$ROOTFS_FILE" out/termux-*.apk > "out/ArchLinux-$TAG-SHA256SUMS"
+sha256sum "$APK" "$LITE" "$FULL" "$ROOTFS_FILE" \
+  "out/${TERMUX_APK_URL##*/}" "out/${TERMUX_API_APK_URL##*/}" "out/${TERMUX_STYLING_APK_URL##*/}" \
+  > "out/ArchLinux-$TAG-SHA256SUMS"
 
 python3 - "$TAG" "$MODV" "$MODC" "$LSHA" "$FSHA" <<'PYEOF'
 import json, sys

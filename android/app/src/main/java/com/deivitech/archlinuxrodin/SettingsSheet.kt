@@ -159,7 +159,7 @@ fun SettingsSheet(settings: SettingsStore, onDismiss: () -> Unit) {
                 color = SheetDim, fontSize = 11.5.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(14.dp))
-            Text("ArchLinux 0.1 · portal Rodin", color = Color(0xFF5F7389), fontSize = 10.5.sp)
+            Text("ArchLinux 0.2 · portal Rodin", color = Color(0xFF5F7389), fontSize = 10.5.sp)
         }
     }
 }

@@ -1,7 +1,7 @@
 # Portal, sessões persistentes, autoboot e edições (Rodin)
 
-> Estado: implementado no repo e testado offline (suíte PC) em 30/12/2026.
-> **Não testado no rodin** (aparelho indisponível na sessão); artefatos de release pendentes de rebuild.
+> Estado: implementado e **release 0.2** gerada (app 0.2, módulo 0.2-lite/full, zips e update.json), testado offline (suíte PC) em 31/12/2026.
+> **Não testado no rodin** (aparelho indisponível na sessão).
 > Corrige a issue #14 e antecipa a ideia do app-portal + duas edições (Cru / Agentic).
 
 ## 1. Causa da issue #14
@@ -104,7 +104,6 @@ agentes
 
 - Testar no rodin: Force Stop com processo rodando dentro do tmux → reabrir app → mesmo processo vivo;
   botão Limpar órfãs; autoboot no boot; edição Cru/Agentic; `status`/`fetch`/SSH/`agentes` reais.
-- Rebuild de APK/zips `v0.1` + hashes/docs (ou bump para 0.2) e publicação da release — aguardando
-  o dono decidir versão/publicação (APK novo tem o mesmo versionCode 1 até lá; instalar com `-r`).
+- Release 0.2 já gerada (APK 0.2/versionCode 2, Lite/Full 0.2, rootfs no v0.2, update.json/update-full.json); ver `docs/RELEASE-0.2.md`.
 - Ligar MCPs reais quando o Deivi fornecer os servidores (telegram/android/monitor virtual) —
   `opencode.jsonc` já tem as entradas desligadas e a skill `rodin-mcp`.
